@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
     FiCalendar,
     FiCheckCircle,
@@ -7,7 +7,10 @@ import {
     FiEye,
     FiFileText,
     FiCreditCard,
+    FiAlertCircle,
     FiBell,
+    FiLoader,
+    FiRefreshCw,
     FiSearch,
     FiCheck,
     FiTrendingUp,
@@ -16,206 +19,306 @@ import {
 } from "react-icons/fi";
 import { FaRupeeSign } from "react-icons/fa";
 
+import api from "../api/axios";
+import ApiErrorModal from "../container/ApiErrorModal";
 import PayslipPDF from "../container/PayslipPDF";
+import { getEmployeeId } from "../services/authSession";
+import { getApiErrorMessage } from "../utils/apiErrorHandler";
+import { Dropdown } from "./HRDashboardPage";
 
-const INITIAL_PAYSLIPS = [
-    { id: 1, month: "September 2026", shortMonth: "SEP", workingDays: 22, paidDays: 22, gross: 65000, deductions: 5240, netPay: 59760, status: "Processed", generatedDate: "30 Sep 2026" },
-    { id: 2, month: "August 2026", shortMonth: "AUG", workingDays: 22, paidDays: 22, gross: 65000, deductions: 5240, netPay: 59760, status: "Processed", generatedDate: "31 Aug 2026" },
-    { id: 3, month: "July 2026", shortMonth: "JUL", workingDays: 23, paidDays: 23, gross: 65000, deductions: 5240, netPay: 59760, status: "Processed", generatedDate: "31 Jul 2026" },
-    { id: 4, month: "June 2026", shortMonth: "JUN", workingDays: 22, paidDays: 22, gross: 65000, deductions: 5240, netPay: 59760, status: "Processed", generatedDate: "30 Jun 2026" },
-    { id: 5, month: "May 2026", shortMonth: "MAY", workingDays: 21, paidDays: 21, gross: 65000, deductions: 5240, netPay: 59760, status: "Processed", generatedDate: "31 May 2026" },
-    { id: 6, month: "April 2026", shortMonth: "APR", workingDays: 22, paidDays: 22, gross: 65000, deductions: 5240, netPay: 59760, status: "Processed", generatedDate: "30 Apr 2026" },
-    { id: 7, month: "March 2026", shortMonth: "MAR", workingDays: 22, paidDays: 22, gross: 65000, deductions: 5240, netPay: 59760, status: "Processed", generatedDate: "31 Mar 2026" },
-    { id: 8, month: "February 2026", shortMonth: "FEB", workingDays: 20, paidDays: 20, gross: 65000, deductions: 5240, netPay: 59760, status: "Processed", generatedDate: "28 Feb 2026" },
-    { id: 9, month: "January 2026", shortMonth: "JAN", workingDays: 22, paidDays: 22, gross: 65000, deductions: 5240, netPay: 59760, status: "Processed", generatedDate: "31 Jan 2026" },
+const YEAR_OPTION_COUNT = 5;
+
+const MONTHS = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
 ];
 
+const ATTENDANCE_FIELDS = [
+    ["present_days", "Present Days"],
+    ["paid_leave_days", "Paid Leave Days"],
+    ["unpaid_leave_days", "Unpaid Leave Days"],
+    ["missing_timesheet_days", "Missing Timesheet Days"],
+    ["lop_days", "LOP Days"],
+];
+
+const MONTH_OPTIONS = [
+    { value: "", label: "All Months" },
+    ...MONTHS.map((month, index) => ({
+        value: String(index + 1),
+        label: month,
+    })),
+];
+
+// Format currency
+
+const currency = (value) => {
+    const amount = Number(value || 0);
+
+    return `₹${amount.toLocaleString("en-IN", {
+        minimumFractionDigits: Number.isInteger(amount) ? 0 : 2,
+        maximumFractionDigits: 2,
+    })}`;
+};
+
+// Date-only values are parsed as local dates to avoid a timezone shift.
+const formatDate = (value) => {
+    const date = new Date(`${String(value).slice(0, 10)}T00:00:00`);
+
+    return !value || Number.isNaN(date.getTime())
+        ? ""
+        : date.toLocaleDateString("en-GB", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+        });
+};
+
+// Map an API payslip to the fields used by this page.
+const mapPayslip = (row, payslips = []) => {
+    // "payslips" holds the same full payslip that HR sees.
+    const details = payslips.find(
+        (payslip) => payslip.payslip_id === row.payslip_id
+    );
+
+    return {
+        id: row.payslip_id,
+        month: row.month_label,
+        shortMonth: row.short_month,
+        gross: row.gross_salary,
+        deductions: row.total_deductions ?? details?.total_deductions,
+        netPay: row.net_pay,
+        // The API lists only payslips finalized by HR.
+        status: row.status || "Processed",
+        payPeriod: row.pay_period || row.month_label,
+        generatedDate: formatDate(row.generated_on),
+        workingDays: details?.attendance.working_days,
+        paidDays: details?.attendance.paid_days,
+        details,
+    };
+};
+
+// The full payslip PDF needs the salary details; otherwise show the totals.
+const getPdfProps = (payslip, employee) =>
+    payslip.details
+        ? {
+            // The employee API lists only finalized payslips.
+            payslip: { ...payslip.details, status: "finalized" },
+            showDepartment: false,
+        }
+        : { statement: { ...payslip, employee } };
+
+const mapResponse = (data) => {
+    const current = data.current_payslip
+        ? mapPayslip(data.current_payslip, data.payslips)
+        : null;
+
+    // The attendance in the summary belongs to the current payslip.
+    if (current) {
+        current.workingDays ??= data.summary.working_days;
+        current.paidDays ??= data.summary.paid_days;
+    }
+
+    return {
+        employee: {
+            id: data.employee.employee_id,
+            name: data.employee.employee_name,
+            designation: data.employee.designation || "-",
+        },
+        summary: data.summary,
+        current,
+        previous: data.previous_payslips
+            .filter((row) => row.payslip_id !== current?.id)
+            .map((row) => mapPayslip(row, data.payslips)),
+        totalNetPay: data.total_available_net_pay,
+        note: data.note,
+    };
+};
+
+const getQueryKey = (year, month, search) => `${year}|${month}|${search}`;
+
+// The backend explains 4xx errors, for example when access is not allowed.
+const getErrorText = (error) => {
+    const status = error?.response?.status;
+    const detail = error?.response?.data?.detail;
+
+    if (
+        status >= 400 &&
+        status < 500 &&
+        status !== 401 &&
+        typeof detail === "string" &&
+        detail
+    ) {
+        return detail;
+    }
+
+    return status === 403
+        ? "You do not have permission to view these payslips."
+        : getApiErrorMessage(error, "Unable to load payslips. Please try again.");
+};
+
 const EmployeePayslips = () => {
+    const [employeeCode] = useState(getEmployeeId);
+    const [currentYear] = useState(() => String(new Date().getFullYear()));
+
     const [selectedPayslip, setSelectedPayslip] = useState(null);
 
     const [showNotifications, setShowNotifications] = useState(false);
     const [searchTerm, setSearchTerm] = useState("");
-    const [selectedYear, setSelectedYear] = useState("2026");
-    const [selectedMonth, setSelectedMonth] = useState("All");
+    const [debouncedSearch, setDebouncedSearch] = useState("");
+    const [selectedYear, setSelectedYear] = useState(currentYear);
+    const [selectedMonth, setSelectedMonth] = useState("");
 
-    const [notifications, setNotifications] = useState([
-        {
-            id: "payslip-september-2026",
-            type: "PAYSLIP_APPROVED",
-            title: "Payslip Ready",
-            message:
-                "Your September 2026 payslip has been approved by HR and is now available to view.",
-            payslipId: 1,
-            isRead: false,
-            time: "Just now",
-        },
-    ]);
+    // Responses kept by year, month and search, so they can be reused.
+    const [results, setResults] = useState({});
+    const [lastLoadedKey, setLastLoadedKey] = useState(null);
+
+    // Everything loaded or currently loading. Prevents duplicate requests.
+    const requested = useRef(new Set());
+
+    const [downloadError, setDownloadError] = useState("");
+    const [readNotificationIds, setReadNotificationIds] = useState([]);
+
+    // Load payslips
+
+    const loadPayslips = useCallback(async (year, month, search) => {
+        const key = getQueryKey(year, month, search);
+
+        if (requested.current.has(key)) return;
+        requested.current.add(key);
+
+        try {
+            setResults((prev) => ({ ...prev, [key]: undefined }));
+
+            const { data } = await api.get(
+                `/hr/dashboard/employee-payslips/${encodeURIComponent(employeeCode)}`,
+                {
+                    params: {
+                        year: Number(year),
+                        month: month ? Number(month) : undefined,
+                        search: search || undefined,
+                    },
+                }
+            );
+            const result = { data: mapResponse(data) };
+
+            setResults((prev) => ({ ...prev, [key]: result }));
+            setLastLoadedKey(key);
+        } catch (error) {
+            requested.current.delete(key);
+            setResults((prev) => ({
+                ...prev,
+                [key]: { error: getErrorText(error) },
+            }));
+        }
+    }, [employeeCode]);
+
+    // Wait for typing to pause before searching on the backend.
+    useEffect(() => {
+        const timeoutId = window.setTimeout(
+            () => setDebouncedSearch(searchTerm.trim()),
+            400
+        );
+
+        return () => window.clearTimeout(timeoutId);
+    }, [searchTerm]);
+
+    useEffect(() => {
+        if (employeeCode) {
+            loadPayslips(selectedYear, selectedMonth, debouncedSearch);
+        }
+    }, [employeeCode, selectedYear, selectedMonth, debouncedSearch, loadPayslips]);
+
+    // Derived data
+
+    const result = results[getQueryKey(selectedYear, selectedMonth, debouncedSearch)];
+    const loadError = employeeCode
+        ? result?.error
+        : "Your employee ID is not available. Please sign in again.";
+    const isLoading = !result && !loadError;
+
+    // Keep the previous payslips on screen while a filter is loading.
+    const data = result?.data || results[lastLoadedKey]?.data;
+    const { employee, summary } = data || {};
+    const topPayslip = data?.current;
+    const previousPayslips = data?.previous || [];
+
+    const availableYears = Array.from(
+        { length: YEAR_OPTION_COUNT },
+        (_, index) => String(currentYear - index)
+    );
+
+    const hasActiveFilters =
+        Boolean(searchTerm.trim()) ||
+        selectedYear !== currentYear ||
+        selectedMonth !== "";
+
+    // Notifications
+
+    const latestPayslip = results[getQueryKey(currentYear, "", "")]?.data?.current;
+    const notifications = latestPayslip
+        ? [
+            {
+                id: latestPayslip.id,
+                title: "Payslip Ready",
+                message: `Your ${latestPayslip.month} payslip has been approved by HR and is now available to view.`,
+                payslip: latestPayslip,
+                isRead: readNotificationIds.includes(latestPayslip.id),
+                time: latestPayslip.generatedDate,
+            },
+        ]
+        : [];
 
     const unreadNotifications = notifications.filter(
         (notification) => !notification.isRead
     ).length;
 
-    const handleNotificationClick = (notification) => {
-        setNotifications((current) =>
-            current.map((item) =>
-                item.id === notification.id
-                    ? { ...item, isRead: true }
-                    : item
-            )
-        );
-
-        if (notification.type === "PAYSLIP_APPROVED") {
-            const targetPayslip =
-                payslips.find(
-                    (payslip) => payslip.id === notification.payslipId
-                ) || topPayslip;
-
-            setSelectedPayslip(targetPayslip);
-            setShowNotifications(false);
-        }
-    };
-
     const markAllNotificationsAsRead = () => {
-        setNotifications((current) =>
-            current.map((notification) => ({
-                ...notification,
-                isRead: true,
-            }))
+        setReadNotificationIds(
+            notifications.map((notification) => notification.id)
         );
     };
 
-    // Employee details
-
-    const employee = {
-        id: "EMP005",
-        name: "Kiran Reddy",
-        department: "Finance",
-        designation: "Finance Executive",
-
-        hours: 176,
-        workingDays: 22,
-        paidDays: 22,
-        leaveDays: 0,
-        lopDays: 0,
-
-        basic: 35000,
-        hra: 15000,
-        allowances: 15000,
-
-        gross: 65000,
-
-        pf: 4200,
-        professionalTax: 200,
-        lop: 840,
-
-        deductions: 5240,
-
-        netPay: 59760,
-
-        payrollStatus: "Processed",
-        hrStatus: "Approved",
-
-        payslipGenerated: true,
+    const handleNotificationClick = (notification) => {
+        markAllNotificationsAsRead();
+        setSelectedPayslip(notification.payslip);
+        setShowNotifications(false);
     };
 
-    // Payslip data
-    const payslips = INITIAL_PAYSLIPS;
-
-    const dataYears = payslips.map((payslip) => Number(payslip.month.split(" ")[1]));
-    const currentYear = new Date().getFullYear();
-    const latestDataYear = Math.max(currentYear, ...dataYears);
-
-    const availableYears = Array.from(
-        { length: 5 },
-        (_, index) => String(latestDataYear + index)
-    );
-
-    const availableMonths = [
-        "All",
-        ...new Set(
-            payslips.map((payslip) => payslip.month.split(" ")[0])
-        ),
-    ];
-
-    const filteredPayslips = payslips.filter((payslip) => {
-        const [monthName, year] = payslip.month.split(" ");
-        const searchValue = searchTerm.trim().toLowerCase();
-
-        const matchesSearch =
-            !searchValue ||
-            payslip.month.toLowerCase().includes(searchValue) ||
-            payslip.generatedDate.toLowerCase().includes(searchValue) ||
-            payslip.shortMonth.toLowerCase().includes(searchValue);
-
-        const matchesYear =
-            selectedYear === "All" || year === selectedYear;
-
-        const matchesMonth =
-            selectedMonth === "All" || monthName === selectedMonth;
-
-        return matchesSearch && matchesYear && matchesMonth;
-    });
-
-    const hasActiveFilters =
-        Boolean(searchTerm.trim()) ||
-        selectedYear !== "2026" ||
-        selectedMonth !== "All";
-
-    const topPayslip = filteredPayslips[0] || {
-        id: null,
-        month: "No matching payslip",
-        shortMonth: "--",
-        workingDays: 0,
-        paidDays: 0,
-        gross: 0,
-        deductions: 0,
-        netPay: 0,
-        status: "No data",
-        generatedDate: "",
-    };
-
-    const hasPayslip = filteredPayslips.length > 0;
-
-    // Format currency
-
-    const currency = (value) => {
-        return `₹${Number(value || 0).toLocaleString("en-IN")}`;
-    };
-
-    // Calculate total net pay
-
-    const totalNetPay = payslips.reduce(
-        (total, payslip) => total + payslip.netPay,
-        0
-    );
-
-    const ytdNetPay = payslips
-        .filter((payslip) => payslip.month.endsWith("2026"))
-        .reduce((total, payslip) => total + payslip.netPay, 0);
-
-    // Prepare payslip data
-
-    const getEmployeeForPayslip = (payslip) => {
-        return {
-            ...employee,
-
-            workingDays: payslip.workingDays,
-            paidDays: payslip.paidDays,
-
-            gross: payslip.gross,
-            deductions: payslip.deductions,
-            netPay: payslip.netPay,
-
-            payrollStatus: payslip.status,
-
-            payslipGenerated: true,
-        };
-    };
+    const showDownloadError = () =>
+        setDownloadError("The PDF could not be created. Please try again.");
 
     // Render
 
     return (
         <div className="min-h-screen bg-[#F5F6F4] text-slate-800">
+            {isLoading && !data && (
+                <div
+                    className="fixed inset-0 bg-black/40 z-9999 flex items-center justify-center"
+                    role="status"
+                >
+                    <div className="p-6 flex flex-col items-center gap-3">
+                        <FiLoader className="animate-spin text-4xl text-green-800" />
+                        <p className="text-gray-800 font-medium">Please wait...</p>
+                    </div>
+                </div>
+            )}
+
+            <ApiErrorModal
+                title="Unable to Download Payslip"
+                message={downloadError}
+                onClose={() => setDownloadError("")}
+            />
+
             {/* Page Header */}
 
             <header className="border-b border-slate-200/80 bg-white">
@@ -235,7 +338,7 @@ const EmployeePayslips = () => {
                                     <h1
                                         className="text-xl font-bold tracking-tight text-[#2F241C] sm:text-2xl"
                                     >
-                                        My Payslips
+                                        Payslips
                                     </h1>
 
                                 </div>
@@ -249,8 +352,8 @@ const EmployeePayslips = () => {
 
                         {/* Search  Filters  Notification */}
 
-                        <div className="flex w-full min-w-0 items-center justify-end gap-2 overflow-x-auto pb-1 lg:w-auto lg:overflow-visible lg:pb-0">
-                            <div className="relative w-[230px] shrink-0 sm:w-[250px]">
+                        <div className="flex w-full min-w-0 flex-wrap items-center gap-2 lg:w-auto lg:justify-end">
+                            <div className="relative w-full sm:w-[250px]">
                                 <FiSearch
                                     size={15}
                                     className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
@@ -264,33 +367,27 @@ const EmployeePayslips = () => {
                                 />
                             </div>
 
-                            <div className="flex h-10 shrink-0 items-center rounded-xl border border-slate-200 bg-[#FAFBFA] px-3">
-                                <select
+                            <div className="w-24">
+                                <Dropdown
+                                    label="Filter by year"
                                     value={selectedYear}
-                                    onChange={(event) => setSelectedYear(event.target.value)}
-                                    className="bg-transparent text-xs font-semibold text-slate-700 outline-none"
-                                    aria-label="Filter by year"
-                                >
-                                    <option value="All">Year</option>
-                                    {availableYears.map((year) => (
-                                        <option key={year} value={year}>{year}</option>
-                                    ))}
-                                </select>
+                                    options={availableYears.map((year) => ({
+                                        value: year,
+                                        label: year,
+                                    }))}
+                                    onChange={setSelectedYear}
+                                    className="h-10 rounded-xl border-slate-200 text-xs"
+                                />
                             </div>
 
-                            <div className="flex h-10 shrink-0 items-center rounded-xl border border-slate-200 bg-[#FAFBFA] px-3">
-                                <select
+                            <div className="w-36">
+                                <Dropdown
+                                    label="Filter by month"
                                     value={selectedMonth}
-                                    onChange={(event) => setSelectedMonth(event.target.value)}
-                                    className="bg-transparent text-xs font-semibold text-slate-700 outline-none"
-                                    aria-label="Filter by month"
-                                >
-                                    {availableMonths.map((month) => (
-                                        <option key={month} value={month}>
-                                            {month === "All" ? "Month" : month}
-                                        </option>
-                                    ))}
-                                </select>
+                                    options={MONTH_OPTIONS}
+                                    onChange={setSelectedMonth}
+                                    className="h-10 rounded-xl border-slate-200 text-xs"
+                                />
                             </div>
 
                             {hasActiveFilters && (
@@ -298,8 +395,9 @@ const EmployeePayslips = () => {
                                     type="button"
                                     onClick={() => {
                                         setSearchTerm("");
-                                        setSelectedYear("2026");
-                                        setSelectedMonth("All");
+                                        setDebouncedSearch("");
+                                        setSelectedYear(currentYear);
+                                        setSelectedMonth("");
                                     }}
                                     className="flex h-10 shrink-0 items-center rounded-xl px-2 text-[11px] font-semibold text-slate-400 transition hover:text-[#4D8B4F]"
                                 >
@@ -404,6 +502,11 @@ const EmployeePayslips = () => {
 
                                     {/* Notification Content */}
                                     <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-5">
+                                        {notifications.length === 0 && (
+                                            <p className="py-10 text-center text-[11px] font-medium text-slate-400">
+                                                No notifications
+                                            </p>
+                                        )}
                                         {notifications.map((notification) => (
                                             <button
                                                 key={notification.id}
@@ -459,7 +562,7 @@ const EmployeePayslips = () => {
                                                         </div>
                                                         <div className="min-w-0">
                                                             <p className="text-[8px] font-bold uppercase tracking-[0.08em] text-slate-400">
-                                                                September 2026
+                                                                {notification.payslip.month}
                                                             </p>
                                                             <p className="mt-0.5 truncate text-[11px] font-bold text-slate-700">
                                                                 Payslip approved
@@ -469,7 +572,7 @@ const EmployeePayslips = () => {
 
                                                     <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#EDF6ED] px-2 py-1 text-[8px] font-bold text-[#4D8B4F]">
                                                         <FiCheckCircle size={10} />
-                                                        Processed
+                                                        {notification.payslip.status}
                                                     </span>
                                                 </div>
 
@@ -506,8 +609,37 @@ const EmployeePayslips = () => {
             {/* Main */}
 
             <main
-                className="mx-auto w-full max-w-[1500px] px-5 py-6 sm:px-7 lg:px-9 lg:py-8"
+                className={`mx-auto w-full max-w-[1500px] px-5 py-6 transition-opacity sm:px-7 lg:px-9 lg:py-8 ${isLoading && data ? "pointer-events-none opacity-60" : ""}`}
+                aria-busy={isLoading}
             >
+                {loadError ? (
+                    <EmptyState
+                        icon={<FiAlertCircle size={17} />}
+                        title="Payslips could not be loaded"
+                        message={loadError}
+                        action={
+                            employeeCode && (
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        loadPayslips(
+                                            selectedYear,
+                                            selectedMonth,
+                                            debouncedSearch
+                                        )
+                                    }
+                                    className="mt-5 inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition duration-200 hover:bg-slate-50 hover:shadow-md"
+                                >
+                                    <FiRefreshCw size={14} />
+                                    Try Again
+                                </button>
+                            )
+                        }
+                    />
+                ) : !data ? (
+                    <PayslipsSkeleton />
+                ) : (
+                <>
                 {/* Summary Cards */}
 
                 <section
@@ -534,7 +666,7 @@ const EmployeePayslips = () => {
                                     </p>
 
                                     <p className="mt-2 text-2xl font-bold tracking-tight sm:text-[26px]">
-                                        {topPayslip ? currency(topPayslip.netPay) : "--"}
+                                        {summary.latest_month_label ? currency(summary.latest_net_pay) : "--"}
                                     </p>
                                 </div>
 
@@ -549,7 +681,7 @@ const EmployeePayslips = () => {
                                 <FiTrendingUp size={13} />
 
                                 <span className="text-[11px] text-white/55">
-                                    {topPayslip?.month || "No payslip"} payroll
+                                    {summary.latest_month_label || "No payslip available"}
                                 </span>
                             </div>
                         </div>
@@ -559,7 +691,7 @@ const EmployeePayslips = () => {
 
                     <SummaryCard
                         label="Available Payslips"
-                        value={payslips.length}
+                        value={summary.available_payslips}
                         description="Generated salary statements"
                         icon={<FiFileText size={18} />}
                         iconClass="bg-[#EEF4EE] text-[#4D8B4F]"
@@ -571,9 +703,9 @@ const EmployeePayslips = () => {
                         label="Paid Days"
                         value={
                             <>
-                                {topPayslip ? topPayslip.paidDays : "--"}
+                                {summary.paid_days}
                                 <span className="ml-1 text-sm font-medium text-slate-400">
-                                    / {topPayslip ? topPayslip.workingDays : "--"}
+                                    / {summary.working_days}
                                 </span>
                             </>
                         }
@@ -586,8 +718,8 @@ const EmployeePayslips = () => {
 
                     <SummaryCard
                         label="YTD Net Pay"
-                        value={currency(ytdNetPay)}
-                        description="Total net pay for 2026"
+                        value={currency(summary.ytd_net_pay)}
+                        description={`Total net pay for ${summary.year}`}
                         icon={<FiTrendingUp size={18} />}
                         iconClass="bg-[#EEF4EE] text-[#4D8B4F]"
                     />
@@ -600,25 +732,29 @@ const EmployeePayslips = () => {
                         eyebrow="Latest Statement"
                         title="Current Payslip"
                         rightContent={
-                            <span className="hidden text-xs text-slate-400 sm:block">
-                                Updated {topPayslip?.generatedDate || "No payslip available"}
-                            </span>
+                            topPayslip?.generatedDate && (
+                                <span className="hidden text-xs text-slate-400 sm:block">
+                                    Updated {topPayslip.generatedDate}
+                                </span>
+                            )
                         }
                     />
 
+                    {!topPayslip ? (
+                        <EmptyState
+                            icon={<FiFileText size={17} />}
+                            title="No payslips found"
+                            message={
+                                debouncedSearch || selectedMonth
+                                    ? "No payslip matches the selected search or filters."
+                                    : `No finalized payslips are available for ${selectedYear}.`
+                            }
+                        />
+                    ) : (
                     <div
                         className="overflow-hidden rounded-[26px] border border-slate-200 bg-white shadow-[0_8px_30px_rgba(15,23,42,0.045)]"
                     >
                         {/* Card Header */}
-
-                        {!hasPayslip && (
-                            <div className="border-b border-slate-100 bg-[#FAFAFA] px-5 py-4 sm:px-7">
-                                <div className="flex items-center gap-3 text-sm text-slate-500">
-                                    <FiSearch size={16} />
-                                    <span>No payslip matches the selected search or filters.</span>
-                                </div>
-                            </div>
-                        )}
 
                         <div className="border-b border-slate-100 px-5 py-5 sm:px-7">
                             <div
@@ -652,7 +788,7 @@ const EmployeePayslips = () => {
                                     <FiCalendar size={14} />
 
                                     <span>
-                                        {topPayslip?.generatedDate || "No payslip available"}
+                                        {topPayslip.generatedDate || "-"}
                                     </span>
                                 </div>
                             </div>
@@ -717,7 +853,7 @@ const EmployeePayslips = () => {
                                                 <p
                                                     className="mt-2 text-[12px] text-[#9AA39D]"
                                                 >
-                                                    {topPayslip?.month || "No payslip"} payroll
+                                                    {topPayslip.month} payroll
                                                 </p>
 
                                             </div>
@@ -746,7 +882,7 @@ const EmployeePayslips = () => {
                                                 <span
                                                     className="inline-flex h-5 items-center rounded-full border border-[#D7E2D7] bg-[#F1F6F1] px-2 text-[9px] font-semibold uppercase tracking-[0.07em] text-[#4D8B4F]"
                                                 >
-                                                    Processed
+                                                    {topPayslip.status}
                                                 </span>
 
                                                 <span className="text-[11px] text-[#98A19B]">
@@ -781,7 +917,7 @@ const EmployeePayslips = () => {
                                                 <p
                                                     className="mt-1 text-[13px] font-semibold text-[#303A34]"
                                                 >
-                                                    September 2026
+                                                    {topPayslip.payPeriod}
                                                 </p>
 
                                             </div>
@@ -798,7 +934,7 @@ const EmployeePayslips = () => {
                                                 <span
                                                     className="text-[10px] font-semibold text-[#59665D]"
                                                 >
-                                                    Payroll Processed
+                                                    Payroll {topPayslip.status}
                                                 </span>
 
                                             </div>
@@ -831,7 +967,7 @@ const EmployeePayslips = () => {
                                                 </p>
 
                                                 <p className="mt-1 text-[11px] text-slate-400">
-                                                    {topPayslip?.month || "No payslip"} payroll summary
+                                                    {topPayslip.month} payroll summary
                                                 </p>
                                             </div>
 
@@ -850,6 +986,13 @@ const EmployeePayslips = () => {
                                         {/* Salary Details */}
                                         <div className="mt-5 space-y-4">
 
+                                            {topPayslip.details && (
+                                                <BreakdownLines
+                                                    title="Earnings"
+                                                    lines={topPayslip.details.earnings}
+                                                />
+                                            )}
+
                                             {/* Gross Salary */}
                                             <div
                                                 className="rounded-lg px-1 transition-all duration-300 hover:translate-x-1"
@@ -859,6 +1002,7 @@ const EmployeePayslips = () => {
                                                     value={currency(
                                                         topPayslip.gross
                                                     )}
+                                                    labelClass="font-semibold text-slate-700"
                                                 />
                                             </div>
 
@@ -867,18 +1011,39 @@ const EmployeePayslips = () => {
                                                 className="h-px bg-slate-200 transition-all duration-300 group-hover:bg-slate-300"
                                             />
 
+                                            {topPayslip.details && (
+                                                <BreakdownLines
+                                                    title="Deductions"
+                                                    lines={topPayslip.details.deductions}
+                                                    prefix="- "
+                                                    valueClass="text-[#6B2D1A]"
+                                                />
+                                            )}
+
                                             {/* Total Deductions */}
                                             <div
                                                 className="rounded-lg px-1 transition-all duration-300 hover:translate-x-1"
                                             >
                                                 <SalaryRow
                                                     label="Total Deductions"
+                                                    labelClass="font-semibold text-slate-700"
                                                     value={`- ${currency(
                                                         topPayslip.deductions
                                                     )}`}
                                                     valueClass="text-[#6B2D1A]"
                                                 />
                                             </div>
+
+                                            {topPayslip.details?.loss_of_pay && (
+                                                <div className="rounded-lg px-1">
+                                                    <SalaryRow
+                                                        label={`Loss of Pay (${topPayslip.details.loss_of_pay.days} days)`}
+                                                        value={currency(
+                                                            topPayslip.details.loss_of_pay.amount
+                                                        )}
+                                                    />
+                                                </div>
+                                            )}
 
                                             {/* Divider */}
                                             <div
@@ -926,7 +1091,7 @@ const EmployeePayslips = () => {
                                 </div>
 
                                 <div
-                                    className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4"
+                                    className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3"
                                 >
                                     <InfoItem
                                         label="Employee"
@@ -941,12 +1106,6 @@ const EmployeePayslips = () => {
                                     />
 
                                     <InfoItem
-                                        label="Department"
-                                        value={employee.department}
-                                        icon={<FiFileText size={15} />}
-                                    />
-
-                                    <InfoItem
                                         label="Designation"
                                         value={employee.designation}
                                         icon={<FiUser size={15} />}
@@ -956,34 +1115,31 @@ const EmployeePayslips = () => {
 
                             {/* Actions */}
 
-                            {hasPayslip && (
-                                <div
-                                    className="mt-6 flex flex-col gap-3 border-t border-slate-100 pt-6 sm:flex-row sm:justify-end"
+                            <div
+                                className="mt-6 flex flex-col gap-3 border-t border-slate-100 pt-6 sm:flex-row sm:justify-end"
+                            >
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setSelectedPayslip(topPayslip)
+                                    }
+                                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:bg-slate-50 hover:shadow-md"
                                 >
-                                    <button
-                                        type="button"
-                                        onClick={() =>
-                                            setSelectedPayslip(topPayslip)
-                                        }
-                                        className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:bg-slate-50 hover:shadow-md"
-                                    >
-                                        <FiEye size={16} />
-                                        View Details
-                                    </button>
+                                    <FiEye size={16} />
+                                    View Details
+                                </button>
 
-                                    {/* Real Pdf Component */}
+                                {/* Real Pdf Component */}
 
-                                    <PayslipPDF
-                                        employee={getEmployeeForPayslip(
-                                            topPayslip
-                                        )}
-                                        selectedMonth={topPayslip.month}
-                                        className="inline-flex h-auto w-auto items-center justify-center gap-2 rounded-xl border-0 bg-[#4D8B4F] px-5 py-3 text-sm font-semibold text-white shadow-[0_6px_18px_rgba(77,139,79,0.18)] transition duration-200 hover:-translate-y-0.5 hover:bg-[#417543] hover:shadow-[0_9px_22px_rgba(77,139,79,0.22)]"
-                                    />
-                                </div>
-                            )}
+                                <PayslipPDF
+                                    {...getPdfProps(topPayslip, employee)}
+                                    onError={showDownloadError}
+                                    className="inline-flex h-auto w-auto items-center justify-center gap-2 rounded-xl border-0 bg-[#4D8B4F] px-5 py-3 text-sm font-semibold text-white shadow-[0_6px_18px_rgba(77,139,79,0.18)] transition duration-200 hover:-translate-y-0.5 hover:bg-[#417543] hover:shadow-[0_9px_22px_rgba(77,139,79,0.22)]"
+                                />
+                            </div>
                         </div>
                     </div>
+                    )}
                 </section>
 
                 {/* Previous Payslips */}
@@ -999,7 +1155,7 @@ const EmployeePayslips = () => {
                                 </p>
 
                                 <p className="mt-0.5 text-sm font-bold text-slate-700">
-                                    {currency(totalNetPay)}
+                                    {currency(data.totalNetPay)}
                                 </p>
                             </div>
                         }
@@ -1018,20 +1174,22 @@ const EmployeePayslips = () => {
                             <span>Action</span>
                         </div>
                         <div className="divide-y divide-slate-100">
-                            {filteredPayslips.filter((payslip) => payslip.id !== topPayslip.id).length === 0 ? (
+                            {previousPayslips.length === 0 ? (
                                 <div className="px-6 py-10 text-center">
                                     <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-[#F2F7F2] text-[#4D8B4F]">
                                         <FiFileText size={17} />
                                     </div>
                                     <p className="mt-3 text-sm font-semibold text-slate-700">
-                                        No payslips found
+                                        No previous payslips
                                     </p>
                                     <p className="mt-1 text-[11px] text-slate-400">
-                                        Try changing your search or filters.
+                                        {debouncedSearch || selectedMonth
+                                            ? "Try changing your search or filters."
+                                            : `There are no earlier payslips for ${selectedYear}.`}
                                     </p>
                                 </div>
                             ) : (
-                                filteredPayslips.filter((payslip) => payslip.id !== topPayslip.id).map((payslip) => (
+                                previousPayslips.map((payslip) => (
                                     <div
                                         key={payslip.id}
                                         className="group px-5 py-5 transition duration-200 hover:bg-[#FCFCFB] sm:px-6"
@@ -1054,8 +1212,8 @@ const EmployeePayslips = () => {
                                                     </p>
 
                                                     <p className="mt-1 text-[11px] text-slate-400">
-                                                        Generated{" "}
-                                                        {payslip.generatedDate}
+                                                        {payslip.generatedDate &&
+                                                            `Generated ${payslip.generatedDate}`}
                                                     </p>
                                                 </div>
                                             </div>
@@ -1103,12 +1261,8 @@ const EmployeePayslips = () => {
                                                 {/* Real Pdf Download */}
 
                                                 <PayslipPDF
-                                                    employee={getEmployeeForPayslip(
-                                                        payslip
-                                                    )}
-                                                    selectedMonth={
-                                                        payslip.month
-                                                    }
+                                                    {...getPdfProps(payslip, employee)}
+                                                    onError={showDownloadError}
                                                     className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#D8E7D8] bg-[#F2F7F2] text-[#4D8B4F] shadow-sm transition duration-200 hover:-translate-y-0.5 hover:bg-[#E8F1E8] hover:shadow-md"
                                                 />
                                             </div>
@@ -1137,11 +1291,12 @@ const EmployeePayslips = () => {
                         </p>
 
                         <p className="mt-0.5 text-[11px] leading-5 text-slate-500">
-                            Payslips become available after payroll processing
-                            and HR approval are completed.
+                            {data.note}
                         </p>
                     </div>
                 </div>
+                </>
+                )}
             </main>
 
             {/* View Payslip Modal */}
@@ -1191,7 +1346,7 @@ const EmployeePayslips = () => {
                         {/* Modal Body */}
 
                         <div
-                            className="max-h-[calc(90vh-145px)] overflow-y-auto p-5 sm:p-7"
+                            className="max-h-[calc(90vh-170px)] overflow-y-auto p-5 sm:p-7"
                         >
                             <div
                                 className="relative overflow-hidden rounded-[22px] bg-[#2F241C] p-6 text-white"
@@ -1234,23 +1389,84 @@ const EmployeePayslips = () => {
                                     )}
                                 />
 
-                                <ModalStat
-                                    label="Deductions"
-                                    value={currency(
-                                        selectedPayslip.deductions
-                                    )}
-                                />
+                                {/* Not returned by the API for previous payslips */}
 
-                                <ModalStat
-                                    label="Working Days"
-                                    value={selectedPayslip.workingDays}
-                                />
+                                {selectedPayslip.deductions !== undefined && (
+                                    <ModalStat
+                                        label="Deductions"
+                                        value={currency(
+                                            selectedPayslip.deductions
+                                        )}
+                                    />
+                                )}
 
-                                <ModalStat
-                                    label="Paid Days"
-                                    value={selectedPayslip.paidDays}
-                                />
+                                {selectedPayslip.workingDays !== undefined && (
+                                    <ModalStat
+                                        label="Working Days"
+                                        value={selectedPayslip.workingDays}
+                                    />
+                                )}
+
+                                {selectedPayslip.paidDays !== undefined && (
+                                    <ModalStat
+                                        label="Paid Days"
+                                        value={selectedPayslip.paidDays}
+                                    />
+                                )}
                             </div>
+
+                            {selectedPayslip.details && (
+                                <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                    <SalaryLines
+                                        title="Earnings"
+                                        lines={selectedPayslip.details.earnings}
+                                        totalLabel="Gross Salary"
+                                        total={selectedPayslip.gross}
+                                    />
+
+                                    <SalaryLines
+                                        title="Deductions"
+                                        lines={selectedPayslip.details.deductions}
+                                        totalLabel="Total Deductions"
+                                        total={selectedPayslip.deductions}
+                                    />
+
+                                    <ModalStat
+                                        label="Fixed Gross"
+                                        value={currency(
+                                            selectedPayslip.details.fixed_gross
+                                        )}
+                                    />
+
+                                    <ModalStat
+                                        label="Loss of Pay"
+                                        value={currency(
+                                            selectedPayslip.details.loss_of_pay?.amount
+                                        )}
+                                    />
+                                </div>
+                            )}
+
+                            {selectedPayslip.details && (
+                                <div className="mt-5 rounded-[22px] border border-slate-200 bg-[#FAFAFA] p-5">
+                                    <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-slate-400">
+                                        Attendance
+                                    </p>
+
+                                    <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3">
+                                        {ATTENDANCE_FIELDS.map(([key, label]) => (
+                                            <DetailRow
+                                                key={key}
+                                                label={label}
+                                                value={
+                                                    selectedPayslip.details
+                                                        .attendance[key]
+                                                }
+                                            />
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
 
                             <div
                                 className="mt-5 rounded-[22px] border border-slate-200 bg-[#FAFAFA] p-5"
@@ -1273,14 +1489,41 @@ const EmployeePayslips = () => {
                                     />
 
                                     <DetailRow
-                                        label="Department"
-                                        value={employee.department}
-                                    />
-
-                                    <DetailRow
                                         label="Designation"
                                         value={employee.designation}
                                     />
+
+                                    {selectedPayslip.details && (
+                                        <>
+                                            <DetailRow
+                                                label="Joining Date"
+                                                value={
+                                                    formatDate(
+                                                        selectedPayslip.details
+                                                            .joining_date
+                                                    ) || "-"
+                                                }
+                                            />
+
+                                            <DetailRow
+                                                label="Finalized By"
+                                                value={
+                                                    selectedPayslip.details
+                                                        .finalized_by || "-"
+                                                }
+                                            />
+
+                                            <DetailRow
+                                                label="Finalized On"
+                                                value={
+                                                    formatDate(
+                                                        selectedPayslip.details
+                                                            .finalized_at
+                                                    ) || "-"
+                                                }
+                                            />
+                                        </>
+                                    )}
                                 </div>
                             </div>
                         </div>
@@ -1301,16 +1544,91 @@ const EmployeePayslips = () => {
                             {/* Real Pdf Download In Modal */}
 
                             <PayslipPDF
-                                employee={getEmployeeForPayslip(
-                                    selectedPayslip
-                                )}
-                                selectedMonth={selectedPayslip.month}
+                                {...getPdfProps(selectedPayslip, employee)}
+                                onError={showDownloadError}
                                 className="inline-flex items-center justify-center gap-2 rounded-xl border-0 bg-[#4D8B4F] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_6px_18px_rgba(77,139,79,0.18)] transition duration-200 hover:-translate-y-0.5 hover:bg-[#417543]"
                             />
                         </div>
                     </div>
                 </div>
             )}
+        </div>
+    );
+};
+
+// Earning Or Deduction Lines
+
+const SalaryLines = ({ title, lines, totalLabel, total }) => {
+    return (
+        <div className="flex flex-col rounded-[22px] border border-slate-200 bg-white p-5">
+            <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-slate-400">
+                {title}
+            </p>
+
+            <div className="mb-3 mt-4 space-y-3">
+                {lines.map((line, index) => (
+                    <div
+                        key={`${line.label}-${index}`}
+                        className="flex items-start justify-between gap-3 text-sm text-slate-600"
+                    >
+                        <span className="min-w-0 break-words">{line.label}</span>
+
+                        <span className="shrink-0">{currency(line.amount)}</span>
+                    </div>
+                ))}
+            </div>
+
+            <div className="mt-auto flex items-start justify-between gap-3 border-t border-slate-100 pt-3 text-sm font-bold text-slate-900">
+                <span>{totalLabel}</span>
+
+                <span className="shrink-0">{currency(total)}</span>
+            </div>
+        </div>
+    );
+};
+
+// Empty State
+
+const EmptyState = ({ icon, title, message, action }) => {
+    return (
+        <div
+            className="rounded-[26px] border border-slate-200 bg-white px-6 py-14 text-center shadow-[0_8px_30px_rgba(15,23,42,0.045)]"
+        >
+            <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-[#F2F7F2] text-[#4D8B4F]">
+                {icon}
+            </div>
+
+            <p className="mt-3 text-sm font-semibold text-slate-700">
+                {title}
+            </p>
+
+            <p className="mt-1 text-xs text-slate-500">
+                {message}
+            </p>
+
+            {action}
+        </div>
+    );
+};
+
+// Loading placeholder with the same layout as the page
+
+const PayslipsSkeleton = () => {
+    return (
+        <div className="animate-pulse" aria-hidden="true">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                {Array.from({ length: 4 }, (_, index) => (
+                    <div
+                        key={index}
+                        className="h-[126px] rounded-[22px] bg-slate-200"
+                    />
+                ))}
+            </div>
+
+            <div className="mt-8 h-11 w-48 rounded-xl bg-slate-200" />
+            <div className="mt-4 h-[560px] rounded-[26px] bg-slate-200" />
+            <div className="mt-8 h-11 w-48 rounded-xl bg-slate-200" />
+            <div className="mt-4 h-64 rounded-[26px] bg-slate-200" />
         </div>
     );
 };
@@ -1425,6 +1743,28 @@ const StatusBadge = ({ status }) => {
 };
 
 // Salary Row
+
+// One row for each earning or deduction, for example Basic Salary or PF.
+const BreakdownLines = ({ title, lines, prefix = "", valueClass }) => {
+    if (!lines.length) return null;
+
+    return (
+        <div className="space-y-2.5 px-1">
+            <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-slate-500">
+                {title}
+            </p>
+
+            {lines.map((line, index) => (
+                <SalaryRow
+                    key={`${line.label}-${index}`}
+                    label={line.label}
+                    value={`${prefix}${currency(line.amount)}`}
+                    valueClass={valueClass}
+                />
+            ))}
+        </div>
+    );
+};
 
 const SalaryRow = ({
     label,

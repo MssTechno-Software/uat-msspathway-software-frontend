@@ -386,21 +386,6 @@ const HRReports = () => {
     };
   }, [monthlyTimesheets, documents.length, holidays.length, forms.length]);
 
-  const departmentData = useMemo(() => {
-    const counts = INITIAL_EMPLOYEES.reduce((acc, employee) => {
-      acc[employee.department] = (acc[employee.department] || 0) + 1;
-      return acc;
-    }, {});
-
-    const total = INITIAL_EMPLOYEES.length;
-
-    return Object.entries(counts).map(([name, count]) => ({
-      name,
-      count,
-      percentage: Math.round((count / total) * 100),
-    }));
-  }, []);
-
   const formatCurrency = (value) =>
     `₹${Number(value || 0).toLocaleString("en-IN")}`;
 
@@ -679,21 +664,6 @@ const HRReports = () => {
       description: "High-level HR insights",
     },
     {
-      label: "Workforce",
-      icon: FiUsers,
-      description: "Employee master report",
-    },
-    {
-      label: "Timesheet",
-      icon: FiClock,
-      description: "Monthly work-hour report",
-    },
-    {
-      label: "Payroll",
-      icon: FiDollarSign,
-      description: "Monthly salary report",
-    },
-    {
       label: "Holiday Calendar",
       icon: FiBriefcase,
       description: "Public and company holidays",
@@ -793,43 +763,7 @@ const HRReports = () => {
         })}
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-        <div className="bg-white border border-slate-200 rounded-2xl p-6">
-          <div className="flex items-center justify-between mb-6">
-            <div>
-              <h3 className="font-bold text-slate-900">
-                Workforce Distribution
-              </h3>
-              <p className="text-xs text-slate-500 mt-1">
-                Employee distribution by department
-              </p>
-            </div>
-            <FiUsers className="text-[#4D8B4F]" size={20} />
-          </div>
-
-          <div className="space-y-5">
-            {departmentData.map((item) => (
-              <div key={item.name}>
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm font-semibold text-slate-700">
-                    {item.name}
-                  </span>
-                  <span className="text-xs font-bold text-slate-500">
-                    {item.count} employees · {item.percentage}%
-                  </span>
-                </div>
-
-                <div className="h-2.5 bg-[#F8F6F2] rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-[#4D8B4F] rounded-full"
-                    style={{ width: `${item.percentage}%` }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
+      <div className="grid grid-cols-1 gap-6">
         <div className="bg-white border border-slate-200 rounded-2xl p-6">
           <div className="flex items-center justify-between mb-6">
             <div>

@@ -333,6 +333,8 @@ export default function EmployeeTimesheetManager({ employeeCode: employeeCodePro
   const [showCopyEffortModal, setShowCopyEffortModal] = useState(false);
   const [copyTargetDays, setCopyTargetDays] = useState([]);
   const [isCopyingEffort, setIsCopyingEffort] = useState(false);
+  // Copy state of each selected day: waiting, copying, copied or failed.
+  const [copyProgress, setCopyProgress] = useState({});
 
   // Details returned by the admin day-detail API.
   // Existing calendar/edit logic remains unchanged.
@@ -783,6 +785,7 @@ export default function EmployeeTimesheetManager({ employeeCode: employeeCodePro
     if (!canCopyThisEffort) return;
 
     setCopyTargetDays([]);
+    setCopyProgress({});
     setSaveMessage("");
     setApiError("");
     setShowCopyEffortModal(true);
@@ -842,6 +845,17 @@ export default function EmployeeTimesheetManager({ employeeCode: employeeCodePro
     let failedCount = 0;
     let firstError = null;
 
+    const updateCopyProgress = (day, status) =>
+      setCopyProgress((prev) => ({ ...prev, [day]: status }));
+
+    setCopyProgress(
+      Object.fromEntries(
+        copyTargetDays
+          .filter((day) => timesheet[day]?.status === "unlogged")
+          .map((day) => [day, "waiting"])
+      )
+    );
+
     try {
       // Use the existing admin-submit endpoint for every selected unlogged day.
       // No existing API or submission flow is replaced.
@@ -851,6 +865,8 @@ export default function EmployeeTimesheetManager({ employeeCode: employeeCodePro
         if (targetData?.status !== "unlogged") {
           continue;
         }
+
+        updateCopyProgress(targetDay, "copying");
 
         try {
           await api.post(endpoint, {
@@ -871,8 +887,10 @@ export default function EmployeeTimesheetManager({ employeeCode: employeeCodePro
           });
 
           successCount += 1;
+          updateCopyProgress(targetDay, "copied");
         } catch (error) {
           failedCount += 1;
+          updateCopyProgress(targetDay, "failed");
           if (!firstError) firstError = error;
         }
       }
@@ -1696,6 +1714,7 @@ export default function EmployeeTimesheetManager({ employeeCode: employeeCodePro
             showCopyEffortModal={showCopyEffortModal}
             setShowCopyEffortModal={setShowCopyEffortModal}
             isCopyingEffort={isCopyingEffort}
+            copyProgress={copyProgress}
             setCopyTargetDays={setCopyTargetDays}
             copyTargetDays={copyTargetDays}
             copyEffortSourceProjects={copyEffortSourceProjects}

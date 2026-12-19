@@ -274,7 +274,7 @@ function Sidebar({ children }) {
                             )}
                         </NavLink>
 
-                        {/* MY PAYSLIPS */}
+                        {/* PAYSLIPS */}
                         {role === "employee" && (
                             <NavLink
                                 to="/employee-dashboard/payslips"
@@ -293,7 +293,7 @@ function Sidebar({ children }) {
                                 < FaRupeeSign size={20} />
 
                                 {openSidebar && (
-                                    <span>My Payslips</span>
+                                    <span>Payslips</span>
                                 )}
                             </NavLink>
                         )}

@@ -3,18 +3,71 @@ import { FiDownload } from "react-icons/fi";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 
+const formatDate = (value) => {
+  if (!value) return null;
+
+  const date = new Date(value.length === 10 ? `${value}T00:00:00` : value);
+
+  return Number.isNaN(date.getTime())
+    ? null
+    : date.toLocaleDateString("en-GB", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      });
+};
+
+// Place earnings and deductions side by side, followed by their totals.
+const pairSalaryRows = (earnings, deductions, totals) => {
+  const rows = Array.from(
+    { length: Math.max(earnings.length, deductions.length) },
+    (_, index) => [
+      ...(earnings[index] || ["", ""]),
+      ...(deductions[index] || ["", ""]),
+    ]
+  );
+
+  return [...rows, totals];
+};
+
+/*
+  Pass "payslip" for a finalized payslip with its full salary details.
+  Pass "statement" when the employee payslips API returns only the totals.
+*/
 const PayslipPDF = ({
-  employee,
-  selectedMonth,
+  payslip,
+  department,
+  showDepartment = true,
+  label,
+  statement,
   onDownloaded,
+  onError,
   className = "",
 }) => {
-  const downloadPDF = async () => {
-    if (!employee) return;
+  const employee = payslip
+    ? {
+        id: payslip.employee_id,
+        name: payslip.employee_name,
+        designation: payslip.designation,
+        department,
+        gross: payslip.gross_salary,
+        deductions: payslip.total_deductions,
+        netPay: payslip.net_pay,
+      }
+    : {
+        ...statement.employee,
+        gross: statement.gross,
+        deductions: statement.deductions,
+        netPay: statement.netPay,
+      };
+  const selectedMonth = payslip ? payslip.month_label : statement.month;
 
-    if (!employee.payslipGenerated) {
-      return;
-    }
+  // The employee API returns only finalized payslips.
+  const isFinalized =
+    !payslip || payslip.status?.toLowerCase() === "finalized";
+
+  const createPDF = async () => {
+    if (!isFinalized) return;
 
     const doc = new jsPDF({
       orientation: "portrait",
@@ -42,6 +95,7 @@ const PayslipPDF = ({
 
     const margin = 10;
     const contentWidth = pageWidth - margin * 2;
+    const FOOTER_SPACE = 24;
 
     const text = (value) => {
       if (
@@ -69,6 +123,139 @@ const PayslipPDF = ({
     };
 
     const month = String(selectedMonth || "").toUpperCase();
+    const attendance = payslip?.attendance;
+    const lossOfPay = payslip?.loss_of_pay;
+
+    // ============================================================
+    // TABLE CONTENT
+    // ============================================================
+    const toLines = (lines) =>
+      lines.map((line) => [line.label, money(line.amount)]);
+
+    const fullDetailRows = payslip
+      ? [
+          [
+            "Employee ID",
+            text(employee.id),
+            "Pay Period",
+            text(selectedMonth),
+            "Department",
+            text(department),
+          ],
+          [
+            "Employee Name",
+            text(employee.name),
+            "Working Days",
+            text(attendance.working_days),
+            "Designation",
+            text(employee.designation),
+          ],
+          [
+            "Joining Date",
+            text(formatDate(payslip.joining_date)),
+            "Paid Days",
+            text(attendance.paid_days),
+            "Finalized By",
+            text(payslip.finalized_by),
+          ],
+          [
+            "Status",
+            "Finalized",
+            "LOP Days",
+            text(attendance.lop_days),
+            "Finalized On",
+            text(formatDate(payslip.finalized_at)),
+          ],
+        ]
+      : null;
+
+    // Without the department, the status moves up to fill its place.
+    if (fullDetailRows && !showDepartment) {
+      fullDetailRows[0].splice(4, 2, "Designation", text(employee.designation));
+      fullDetailRows[1].splice(4, 2, "Status", "Finalized");
+      fullDetailRows[3].splice(0, 2, "", "");
+    }
+
+    const detailRows =
+      fullDetailRows || [
+          [
+            "Employee ID",
+            text(employee.id),
+            "Pay Period",
+            text(statement.payPeriod),
+            "Designation",
+            text(employee.designation),
+          ],
+          [
+            "Employee Name",
+            text(employee.name),
+            "Working Days",
+            text(statement.workingDays),
+            "Status",
+            text(statement.status),
+          ],
+          [
+            "",
+            "",
+            "Paid Days",
+            text(statement.paidDays),
+            "Generated On",
+            text(statement.generatedDate),
+          ],
+        ];
+
+    const salaryRows = payslip
+      ? pairSalaryRows(toLines(payslip.earnings), toLines(payslip.deductions), [
+          "Gross Salary",
+          money(payslip.gross_salary),
+          "Total Deductions",
+          money(payslip.total_deductions),
+        ])
+      : [
+          [
+            "Gross Salary",
+            money(employee.gross),
+            "Total Deductions",
+            employee.deductions === undefined
+              ? text()
+              : money(employee.deductions),
+          ],
+        ];
+
+    const summaryRows = payslip
+      ? [
+          [
+            "Fixed Gross",
+            money(payslip.fixed_gross),
+            "Present Days",
+            text(attendance.present_days),
+          ],
+          [
+            "Gross Salary",
+            money(payslip.gross_salary),
+            "Paid Leave Days",
+            text(attendance.paid_leave_days),
+          ],
+          [
+            "Loss of Pay",
+            lossOfPay ? money(lossOfPay.amount) : "—",
+            "Unpaid Leave Days",
+            text(attendance.unpaid_leave_days),
+          ],
+          [
+            "Total Deductions",
+            money(payslip.total_deductions),
+            "Missing Timesheet Days",
+            text(attendance.missing_timesheet_days),
+          ],
+          [
+            "Net Pay",
+            money(payslip.net_pay),
+            "LOP Days",
+            text(attendance.lop_days),
+          ],
+        ]
+      : [];
 
     // ============================================================
     // LOAD MSS TECHNO LOGO
@@ -122,25 +309,51 @@ const PayslipPDF = ({
     // ============================================================
     // WHITE A4 PAGE
     // ============================================================
-    doc.setFillColor(...WHITE);
-    doc.rect(
-      0,
-      0,
-      pageWidth,
-      pageHeight,
-      "F"
-    );
+    const drawPage = () => {
+      doc.setFillColor(...WHITE);
+      doc.rect(
+        0,
+        0,
+        pageWidth,
+        pageHeight,
+        "F"
+      );
 
-    // Reference-style outer border.
-    doc.setDrawColor(...LIGHT_BORDER);
-    doc.setLineWidth(0.3);
+      // Reference-style outer border.
+      doc.setDrawColor(...LIGHT_BORDER);
+      doc.setLineWidth(0.3);
 
-    doc.rect(
-      6,
-      6,
-      pageWidth - 12,
-      pageHeight - 12
-    );
+      doc.rect(
+        6,
+        6,
+        pageWidth - 12,
+        pageHeight - 12
+      );
+    };
+
+    // Continue on a new page when a block would reach the footer.
+    const reserveSpace = (y, height) => {
+      if (y + height <= pageHeight - FOOTER_SPACE) return y;
+
+      doc.addPage();
+      drawPage();
+      return 14;
+    };
+
+    // Draw the border on pages added by a long table.
+    const tablePaging = {
+      margin: {
+        left: margin,
+        right: margin,
+        top: 14,
+        bottom: FOOTER_SPACE,
+      },
+      willDrawPage: (data) => {
+        if (data.pageNumber > 1) drawPage();
+      },
+    };
+
+    drawPage();
 
     // ============================================================
     // HEADER
@@ -170,9 +383,9 @@ const PayslipPDF = ({
         doc.addImage(
           logoData,
           "PNG",
-          pageWidth - margin - 29,
+          pageWidth - margin - 18,
           9,
-          29,
+          18,
           18,
           undefined,
           "FAST"
@@ -315,55 +528,7 @@ const PayslipPDF = ({
         ],
       ],
 
-      body: [
-        [
-          "Employee ID",
-          text(employee.id),
-
-          "Pay Period",
-          text(selectedMonth),
-
-          "Department",
-          text(employee.department),
-        ],
-
-        [
-          "Employee Name",
-          text(employee.name),
-
-          "Working Days",
-          text(employee.workingDays),
-
-          "Designation",
-          text(employee.designation),
-        ],
-
-        [
-          "Hours",
-          text(employee.hours),
-
-          "Paid Days",
-          text(employee.paidDays),
-
-          "LOP Days",
-          text(employee.lopDays),
-        ],
-
-        [
-          "Leave Days",
-          text(employee.leaveDays),
-
-          "Salary Status",
-          employee.payrollStatus === "Processed"
-            ? "Processed"
-            : "Approved",
-
-          "Employee Status",
-          employee.hrStatus === "Approved"
-            ? "HR Approved"
-            : "Payroll",
-        ],
-      ],
+      body: detailRows,
     });
 
     // ============================================================
@@ -374,11 +539,7 @@ const PayslipPDF = ({
 
     autoTable(doc, {
       startY: salaryStart,
-
-      margin: {
-        left: margin,
-        right: margin,
-      },
+      ...tablePaging,
 
       tableWidth: contentWidth,
       theme: "grid",
@@ -431,40 +592,20 @@ const PayslipPDF = ({
         ],
       ],
 
-      body: [
-        [
-          "Basic Salary",
-          money(employee.basic),
-          "Provident Fund",
-          money(employee.pf),
-        ],
-
-        [
-          "HRA",
-          money(employee.hra),
-          "Professional Tax",
-          money(employee.professionalTax),
-        ],
-
-        [
-          "Allowances",
-          money(employee.allowances),
-          "LOP",
-          money(employee.lop),
-        ],
-
-        [
-          "Gross Salary",
-          money(employee.gross),
-          "Total Deductions",
-          money(employee.deductions),
-        ],
-      ],
+      body: salaryRows,
 
       didParseCell: (data) => {
+        // Align the amount headings with their values.
+        if (
+          data.section === "head" &&
+          data.column.index % 2 === 1
+        ) {
+          data.cell.styles.halign = "right";
+        }
+
         if (
           data.section === "body" &&
-          data.row.index === 3
+          data.row.index === salaryRows.length - 1
         ) {
           data.cell.styles.fontStyle = "bold";
           data.cell.styles.fillColor = IVORY;
@@ -472,7 +613,7 @@ const PayslipPDF = ({
 
         if (
           data.section === "body" &&
-          data.row.index === 3 &&
+          data.row.index === salaryRows.length - 1 &&
           (
             data.column.index === 2 ||
             data.column.index === 3
@@ -486,74 +627,81 @@ const PayslipPDF = ({
     // ============================================================
     // TOTALS
     // ============================================================
-    const totalsY =
-      doc.lastAutoTable.finalY + 4;
+    // Keep the totals and net pay together.
+    const totalsY = reserveSpace(
+      doc.lastAutoTable.finalY + 4,
+      24
+    );
 
     const half = contentWidth / 2;
     const totalsH = 9;
 
-    doc.setDrawColor(...BORDER);
-    doc.setLineWidth(0.25);
+    // Not needed when the table above only has the totals.
+    if (payslip) {
+      doc.setDrawColor(...BORDER);
+      doc.setLineWidth(0.25);
 
-    doc.setFillColor(...IVORY);
+      doc.setFillColor(...IVORY);
 
-    doc.rect(
-      margin,
-      totalsY,
-      half,
-      totalsH,
-      "FD"
-    );
+      doc.rect(
+        margin,
+        totalsY,
+        half,
+        totalsH,
+        "FD"
+      );
 
-    doc.setFillColor(...LIGHT_BROWN);
+      doc.setFillColor(...LIGHT_BROWN);
 
-    doc.rect(
-      margin + half,
-      totalsY,
-      half,
-      totalsH,
-      "FD"
-    );
+      doc.rect(
+        margin + half,
+        totalsY,
+        half,
+        totalsH,
+        "FD"
+      );
 
-    doc.setTextColor(...TEXT);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(7);
+      doc.setTextColor(...TEXT);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(7);
 
-    doc.text(
-      "Total Earnings",
-      margin + 3,
-      totalsY + 5.8
-    );
+      doc.text(
+        "Total Earnings",
+        margin + 3,
+        totalsY + 5.8
+      );
 
-    doc.text(
-      money(employee.gross),
-      margin + half - 3,
-      totalsY + 5.8,
-      {
-        align: "right",
-      }
-    );
+      doc.text(
+        money(employee.gross),
+        margin + half - 3,
+        totalsY + 5.8,
+        {
+          align: "right",
+        }
+      );
 
-    doc.text(
-      "Total Deductions",
-      margin + half + 3,
-      totalsY + 5.8
-    );
+      doc.text(
+        "Total Deductions",
+        margin + half + 3,
+        totalsY + 5.8
+      );
 
-    doc.text(
-      money(employee.deductions),
-      pageWidth - margin - 3,
-      totalsY + 5.8,
-      {
-        align: "right",
-      }
-    );
+      doc.text(
+        money(employee.deductions),
+        pageWidth - margin - 3,
+        totalsY + 5.8,
+        {
+          align: "right",
+        }
+      );
+    }
 
     // ============================================================
     // NET PAY
     // ============================================================
-    const netY =
-      totalsY + totalsH + 4;
+    const netY = payslip
+      ? totalsY + totalsH + 4
+      : totalsY;
 
     const netLabelW = 40;
     const netValueW = 55;
@@ -613,108 +761,116 @@ const PayslipPDF = ({
     // ============================================================
     // PAYROLL SUMMARY
     // ============================================================
-    const summaryY =
-      netY + 16;
+    if (payslip) {
+      const summaryY = reserveSpace(
+        netY + 16,
+        7 + summaryRows.length * 6.5
+      );
 
-    const summaryWidth =
-      contentWidth * 0.72;
+      const summaryWidth =
+        contentWidth * 0.72;
 
-    autoTable(doc, {
-      startY: summaryY,
+      autoTable(doc, {
+        startY: summaryY,
 
-      margin: {
-        left: margin,
-      },
+        margin: {
+          left: margin,
+        },
 
-      tableWidth: summaryWidth,
-      theme: "grid",
+        tableWidth: summaryWidth,
+        theme: "grid",
 
-      styles: {
-        font: "helvetica",
-        fontSize: 6.6,
-        textColor: TEXT,
-        lineColor: BORDER,
-        lineWidth: 0.22,
-        cellPadding: 1.8,
-        minCellHeight: 5.6,
-      },
+        styles: {
+          font: "helvetica",
+          fontSize: 6.6,
+          textColor: TEXT,
+          lineColor: BORDER,
+          lineWidth: 0.22,
+          cellPadding: 1.8,
+          minCellHeight: 5.6,
+        },
 
-      headStyles: {
-        fillColor: BROWN,
-        textColor: WHITE,
-        fontStyle: "bold",
-        fontSize: 6.8,
-      },
+        headStyles: {
+          fillColor: BROWN,
+          textColor: WHITE,
+          fontStyle: "bold",
+          fontSize: 6.8,
+        },
 
-      columnStyles: {
-        0: {
-          cellWidth: summaryWidth * 0.25,
+        columnStyles: {
+          0: {
+            cellWidth: summaryWidth * 0.25,
+            fontStyle: "bold",
+          },
+
+          1: {
+            cellWidth: summaryWidth * 0.25,
+          },
+
+          2: {
+            cellWidth: summaryWidth * 0.25,
+            fontStyle: "bold",
+          },
+
+          3: {
+            cellWidth: summaryWidth * 0.25,
+          },
+        },
+
+        head: [
+          [
+            "Payroll Summary",
+            "Value",
+            "Attendance",
+            "Value",
+          ],
+        ],
+
+        body: summaryRows,
+
+        didParseCell: (data) => {
+          if (
+            data.section === "body" &&
+            data.row.index === summaryRows.length - 1
+          ) {
+            data.cell.styles.fontStyle = "bold";
+            data.cell.styles.fillColor = IVORY;
+          }
+        },
+      });
+    }
+
+    // ============================================================
+    // NOTES AND REMARKS
+    // ============================================================
+    const notes = payslip
+      ? [...(payslip.notes || []), payslip.remarks].filter(Boolean)
+      : [];
+
+    if (notes.length) {
+      autoTable(doc, {
+        startY: reserveSpace(doc.lastAutoTable.finalY + 5, 14),
+        ...tablePaging,
+        tableWidth: contentWidth,
+        theme: "grid",
+        styles: {
+          font: "helvetica",
+          fontSize: 6.9,
+          textColor: TEXT,
+          lineColor: BORDER,
+          lineWidth: 0.22,
+          cellPadding: 2,
+        },
+        headStyles: {
+          fillColor: BROWN,
+          textColor: WHITE,
           fontStyle: "bold",
         },
-
-        1: {
-          cellWidth: summaryWidth * 0.25,
-        },
-
-        2: {
-          cellWidth: summaryWidth * 0.25,
-          fontStyle: "bold",
-        },
-
-        3: {
-          cellWidth: summaryWidth * 0.25,
-        },
-      },
-
-      head: [
-        [
-          "Payroll Summary",
-          "Value",
-          "Attendance",
-          "Value",
-        ],
-      ],
-
-      body: [
-        [
-          "Pay Period",
-          text(selectedMonth),
-          "Working Days",
-          text(employee.workingDays),
-        ],
-
-        [
-          "Gross Salary",
-          money(employee.gross),
-          "Paid Days",
-          text(employee.paidDays),
-        ],
-
-        [
-          "Total Deductions",
-          money(employee.deductions),
-          "Leave Days",
-          text(employee.leaveDays),
-        ],
-
-        [
-          "Net Pay",
-          money(employee.netPay),
-          "LOP Days",
-          text(employee.lopDays),
-        ],
-      ],
-
-      didParseCell: (data) => {
-        if (
-          data.section === "body" &&
-          data.row.index === 3
-        ) {
-          data.cell.styles.fontStyle = "bold";
-          data.cell.styles.fillColor = IVORY;
-        }
-      },
-    });
+        head: [["Notes and Remarks"]],
+        // The built-in PDF font has no rupee sign.
+        body: notes.map((note) => [note.replace(/₹\s*/g, "Rs. ")]),
+      });
+    }
 
     // ============================================================
     // FOOTER
@@ -722,44 +878,61 @@ const PayslipPDF = ({
     const footerY =
       pageHeight - 18;
 
-    doc.setDrawColor(...LIGHT_BORDER);
-    doc.setLineWidth(0.2);
+    const pageCount = doc.getNumberOfPages();
 
-    doc.line(
-      margin,
-      footerY - 4,
-      pageWidth - margin,
-      footerY - 4
-    );
+    for (let pageNumber = 1; pageNumber <= pageCount; pageNumber += 1) {
+      doc.setPage(pageNumber);
 
-    doc.setTextColor(...MUTED);
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(6.2);
+      doc.setDrawColor(...LIGHT_BORDER);
+      doc.setLineWidth(0.2);
 
-    doc.text(
-      "This payslip is generated from the MSS Techno payroll system.",
-      margin,
-      footerY
-    );
+      doc.line(
+        margin,
+        footerY - 4,
+        pageWidth - margin,
+        footerY - 4
+      );
 
-    doc.text(
-      `Generated for ${text(employee.name)} • ${selectedMonth}`,
-      pageWidth - margin,
-      footerY,
-      {
-        align: "right",
+      doc.setTextColor(...MUTED);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(6.2);
+
+      doc.text(
+        "This payslip is generated from the MSS Techno payroll system.",
+        margin,
+        footerY
+      );
+
+      doc.text(
+        `Generated for ${text(employee.name)} • ${selectedMonth}`,
+        pageWidth - margin,
+        footerY,
+        {
+          align: "right",
+        }
+      );
+
+      doc.setTextColor(...BROWN);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(6.5);
+
+      doc.text(
+        "MSS TECHNO",
+        margin,
+        footerY + 6
+      );
+
+      if (pageCount > 1) {
+        doc.text(
+          `Page ${pageNumber} of ${pageCount}`,
+          pageWidth - margin,
+          footerY + 6,
+          {
+            align: "right",
+          }
+        );
       }
-    );
-
-    doc.setTextColor(...BROWN);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(6.5);
-
-    doc.text(
-      "MSS TECHNO",
-      margin,
-      footerY + 6
-    );
+    }
 
     // ============================================================
     // FILE NAME + DOWNLOAD
@@ -780,11 +953,20 @@ const PayslipPDF = ({
     }
   };
 
+  const downloadPDF = async () => {
+    try {
+      await createPDF();
+    } catch (error) {
+      if (!onError) throw error;
+      onError(error);
+    }
+  };
+
   return (
     <button
       type="button"
       onClick={downloadPDF}
-      disabled={!employee?.payslipGenerated}
+      disabled={!isFinalized}
       className={
         className ||
         "w-9 h-9 shrink-0 rounded-lg border border-emerald-200 text-emerald-700 bg-emerald-50 flex items-center justify-center hover:bg-emerald-100 disabled:opacity-50 disabled:cursor-not-allowed"
@@ -792,6 +974,7 @@ const PayslipPDF = ({
       title="Download Payslip PDF"
     >
       <FiDownload size={14} />
+      {label}
     </button>
   );
 };

@@ -1,4 +1,17 @@
-import { Copy, X, AlertCircle, XCircle, CalendarDays, Lock } from "lucide-react";
+import { Copy, X, AlertCircle, XCircle, CalendarDays, Lock, Check } from "lucide-react";
+import { FiLoader } from "react-icons/fi";
+
+// Labels shown on each day while effort is being copied.
+const COPY_STATUS = {
+  waiting: { label: "Waiting", className: "bg-slate-100 text-slate-500" },
+  copying: { label: "Copying...", className: "bg-amber-100 text-amber-800" },
+  copied: { label: "Copied", className: "bg-emerald-600 text-white" },
+  failed: { label: "Failed", className: "bg-red-100 text-red-700" },
+};
+
+// Keep the day being copied visible in the scrollable list.
+const scrollToCopyingDay = (element) =>
+  element?.scrollIntoView({ block: "nearest", behavior: "smooth" });
 
 /* =========================================================
    MODALS: Copy Effort / Success-Error Popup / Finalize
@@ -9,6 +22,7 @@ export default function TimesheetModals({
   showCopyEffortModal,
   setShowCopyEffortModal,
   isCopyingEffort,
+  copyProgress,
   setCopyTargetDays,
   copyTargetDays,
   copyEffortSourceProjects,
@@ -32,6 +46,18 @@ export default function TimesheetModals({
   isFinalizing,
   handleFinalize,
 }) {
+  const copyStatuses = Object.values(copyProgress);
+  const copyTotal = copyStatuses.length;
+  const copyFinished = copyStatuses.filter(
+    (status) => status === "copied" || status === "failed"
+  ).length;
+  const copyPercent = copyTotal
+    ? Math.round((copyFinished / copyTotal) * 100)
+    : 0;
+  const copyingDay = Object.keys(copyProgress).find(
+    (day) => copyProgress[day] === "copying"
+  );
+
   return (
     <>
           {/* =====================================================
@@ -123,6 +149,37 @@ export default function TimesheetModals({
                         {copyTargetDays.length} selected
                       </span>
                     </div>
+                    {isCopyingEffort && (
+                      <div
+                        role="status"
+                        className="mb-3 rounded-xl border border-emerald-200 bg-white p-3"
+                      >
+                        <div className="flex items-center justify-between gap-3 text-xs font-semibold text-slate-800">
+                          <span className="flex min-w-0 items-center gap-2">
+                            <FiLoader className="shrink-0 animate-spin text-green-700" size={14} />
+                            <span className="truncate">
+                              {copyingDay
+                                ? `Copying ${new Date(year, month, Number(copyingDay)).toLocaleDateString("en-US", {
+                                  weekday: "short",
+                                  month: "short",
+                                  day: "numeric",
+                                })}`
+                                : "Updating calendar..."}
+                            </span>
+                          </span>
+                          <span className="shrink-0 text-emerald-700">
+                            {copyFinished} of {copyTotal} days • {copyPercent}%
+                          </span>
+                        </div>
+                        <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
+                          <div
+                            className="h-full rounded-full bg-emerald-600 transition-all duration-300"
+                            style={{ width: `${copyPercent}%` }}
+                          />
+                        </div>
+                      </div>
+                    )}
+
                     {copyEffortTargetDays.length === 0 ? (
                       <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-5 text-center">
                         <p className="text-xs font-medium text-slate-600">
@@ -136,10 +193,12 @@ export default function TimesheetModals({
                       <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
                         {copyEffortTargetDays.map(({ day, data }) => {
                           const checked = copyTargetDays.includes(day);
+                          const copyStatus = COPY_STATUS[copyProgress[day]];
 
                           return (
                             <label
                               key={`copy-target-${day}`}
+                              ref={copyProgress[day] === "copying" ? scrollToCopyingDay : undefined}
                               className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border px-3 py-3 transition ${checked
                                 ? "border-emerald-300 bg-emerald-50"
                                 : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
@@ -174,8 +233,12 @@ export default function TimesheetModals({
                                 </span>
                               </span>
 
-                              <span className="shrink-0 rounded-full bg-slate-100 px-2 py-1 text-[9px] font-semibold text-slate-500">
-                                Unlogged
+                              <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[9px] font-semibold ${copyStatus?.className || "bg-slate-100 text-slate-500"}`}>
+                                {copyProgress[day] === "copying" && (
+                                  <FiLoader className="animate-spin" size={10} />
+                                )}
+                                {copyProgress[day] === "copied" && <Check size={10} />}
+                                {copyStatus?.label || "Unlogged"}
                               </span>
                             </label>
                           );

@@ -94,25 +94,48 @@ const NORMALIZED_HEADER_ALIASES = Object.fromEntries(Object.entries(HEADER_ALIAS
     canonical,
     aliases.map(normalizeHeader),
 ]));
-// Convert Excel and JavaScript dates to YYYY-MM-DD.
-const formatDate = (value) => {
-    if (value instanceof Date &&
-        !Number.isNaN(value.getTime())) {
-        const year = value.getFullYear();
-        const month = String(value.getMonth() + 1).padStart(2, "0");
-        const day = String(value.getDate()).padStart(2, "0");
-        return `${year}-${month}-${day}`;
+// Read a date strictly as day, month, year and return it as DD-MM-YYYY.
+// The separator can be "/", "-" or "." and the year must have four digits.
+// Returns an empty string for other formats and for impossible dates.
+const parseDate = (value) => {
+    const match = /^(\d{1,2})([/.-])(\d{1,2})\2(\d{4})$/.exec(value);
+    if (!match) {
+        return "";
     }
-    if (typeof value === "number" &&
-        value > 0) {
-        const parsed = XLSX.SSF.parse_date_code(value);
-        if (parsed) {
-            const month = String(parsed.m).padStart(2, "0");
-            const day = String(parsed.d).padStart(2, "0");
-            return `${parsed.y}-${month}-${day}`;
+    const day = Number(match[1]);
+    const month = Number(match[3]);
+    const year = Number(match[4]);
+    const date = new Date(Date.UTC(year, month - 1, day));
+    if (date.getUTCFullYear() !== year ||
+        date.getUTCMonth() !== month - 1 ||
+        date.getUTCDate() !== day) {
+        return "";
+    }
+    return `${String(day).padStart(2, "0")}-${String(month).padStart(2, "0")}-${year}`;
+};
+const hasTwoDigitYear = (value) => /^\d{1,2}([/.-])\d{1,2}\1\d{2}$/.test(value);
+// The upload API expects YYYY-MM-DD. Only the order of the parts changes.
+const toApiDate = (value) => value.split("-").reverse().join("-");
+// Replace Excel date cells with DD-MM-YYYY text. The calendar date is read
+// directly from the stored day number, so no timezone is involved.
+const convertDateCells = (worksheet, date1904) => {
+    Object.keys(worksheet).forEach((address) => {
+        const cell = worksheet[address];
+        if (address.startsWith("!") ||
+            cell.t !== "n" ||
+            !cell.z ||
+            !XLSX.SSF.is_date(cell.z)) {
+            return;
         }
-    }
-    return normalize(value);
+        const parsed = XLSX.SSF.parse_date_code(cell.v, { date1904 });
+        if (!parsed) {
+            return;
+        }
+        const day = String(parsed.d).padStart(2, "0");
+        const month = String(parsed.m).padStart(2, "0");
+        cell.t = "s";
+        cell.v = `${day}-${month}-${parsed.y}`;
+    });
 };
 const isEmptyRow = (row) => {
     return REQUIRED_COLUMNS.every((column) => normalize(row[column]) === "");
@@ -154,7 +177,8 @@ const validateRow = (row, rowNumber) => {
     const platform = normalize(row.platform);
     const companyName = normalize(row.company_name);
     const role = normalize(row.role);
-    const dateApplied = formatDate(row.date_applied);
+    const enteredDate = normalize(row.date_applied);
+    const dateApplied = parseDate(enteredDate);
     const applicationLink = normalize(row.application_link);
     const notes = normalize(row.notes);
     const rowErrors = [];
@@ -167,8 +191,14 @@ const validateRow = (row, rowNumber) => {
     if (!role) {
         rowErrors.push("Role is required");
     }
-    if (!dateApplied) {
+    if (!enteredDate) {
         rowErrors.push("Date is required");
+    }
+    else if (hasTwoDigitYear(enteredDate)) {
+        rowErrors.push("Please enter the year using four digits (YYYY). Example: 05-12-2026.");
+    }
+    else if (!dateApplied) {
+        rowErrors.push("Invalid date. Please enter the date in DD-MM-YYYY format.");
     }
     if (!applicationLink) {
         rowErrors.push("Application link is required");
@@ -198,6 +228,7 @@ const validateRow = (row, rowNumber) => {
 function BulkUploadApplications({ onBulkUpload, onUploadStateChange, }) {
     const [file, setFile] = useState(null);
     const [validRows, setValidRows] = useState([]);
+    const [isReviewed, setIsReviewed] = useState(false);
     const [errors, setErrors] = useState([]);
     const [isValidating, setIsValidating] = useState(false);
     const errorSectionRef = useRef(null);
@@ -214,8 +245,10 @@ function BulkUploadApplications({ onBulkUpload, onUploadStateChange, }) {
             .endsWith(".csv");
         const rows = [
             REQUIRED_COLUMNS,
-            ...sourceRows.map((row) => REQUIRED_COLUMNS.map((column) => row[column] ??
-                "")),
+            ...sourceRows.map((row) => REQUIRED_COLUMNS.map((column) => column === "date_applied"
+                ? toApiDate(row[column])
+                : row[column] ??
+                    "")),
         ];
         const worksheet = XLSX.utils.aoa_to_sheet(rows);
         if (isCsv) {
@@ -240,6 +273,7 @@ function BulkUploadApplications({ onBulkUpload, onUploadStateChange, }) {
         setIsValidating(true);
         setFile(selectedFile);
         setValidRows([]);
+        setIsReviewed(false);
         setErrors([]);
         onUploadStateChange?.({
             count: 0,
@@ -279,11 +313,13 @@ function BulkUploadApplications({ onBulkUpload, onUploadStateChange, }) {
                 ]);
                 return;
             }
-            // Read the file as an array buffer for XLSX parsing.
+            // Read CSV values as plain text and keep Excel number formats, so the
+            // library never guesses a date or converts it to a local time.
             const buffer = await selectedFile.arrayBuffer();
             const workbook = XLSX.read(buffer, {
                 type: "array",
-                cellDates: true,
+                cellNF: true,
+                raw: true,
             });
             if (!workbook.SheetNames ||
                 workbook.SheetNames
@@ -297,6 +333,7 @@ function BulkUploadApplications({ onBulkUpload, onUploadStateChange, }) {
                 return;
             }
             const worksheet = workbook.Sheets[workbook.SheetNames[0]];
+            convertDateCells(worksheet, Boolean(workbook.Workbook?.WBProps?.date1904));
             const sheetData = XLSX.utils.sheet_to_json(worksheet, {
                 header: 1,
                 defval: "",
@@ -370,18 +407,12 @@ function BulkUploadApplications({ onBulkUpload, onUploadStateChange, }) {
                 .map((result) => result.data);
             setValidRows(successfulRows);
             setErrors(validationErrors);
-            // Update the parent upload action only when valid rows exist.
+            // The upload action stays disabled until the preview is reviewed.
             if (successfulRows.length >
                 0) {
                 onUploadStateChange?.({
                     count: successfulRows.length,
-                    upload: () => {
-                        const uploadFile = createValidRowsFile(selectedFile, successfulRows);
-                        if (!uploadFile) {
-                            return;
-                        }
-                        onBulkUpload(uploadFile);
-                    },
+                    upload: null,
                 });
             }
             else {
@@ -407,6 +438,23 @@ function BulkUploadApplications({ onBulkUpload, onUploadStateChange, }) {
             setIsValidating(false);
         }
     };
+    // Allow the upload only while the preview is marked as reviewed.
+    const handleReviewChange = (event) => {
+        const reviewed = event.target.checked;
+        setIsReviewed(reviewed);
+        onUploadStateChange?.({
+            count: validRows.length,
+            upload: reviewed
+                ? () => {
+                    const uploadFile = createValidRowsFile();
+                    if (!uploadFile) {
+                        return;
+                    }
+                    onBulkUpload(uploadFile);
+                }
+                : null,
+        });
+    };
     // Handle file-picker selection and allow the same file to be selected again.
     const handleFileChange = (event) => {
         const selectedFile = event.target.files?.[0];
@@ -429,6 +477,7 @@ function BulkUploadApplications({ onBulkUpload, onUploadStateChange, }) {
     const removeFile = () => {
         setFile(null);
         setValidRows([]);
+        setIsReviewed(false);
         setErrors([]);
         onUploadStateChange?.({
             count: 0,
@@ -574,6 +623,27 @@ function BulkUploadApplications({ onBulkUpload, onUploadStateChange, }) {
                         : ""}{" "}
                     ready to upload.
                 </p>
+
+                <div className="mt-3 max-h-52 space-y-2 overflow-y-auto">
+
+                    {validRows.map((row, index) => (<div key={index} className="flex justify-between gap-3 rounded-lg bg-white/70 px-3 py-2 text-xs text-green-800">
+
+                        <span className="min-w-0 truncate">
+                            {row.company_name} - {row.role}
+                        </span>
+
+                        <span className="shrink-0 font-semibold">
+                            {row.date_applied}
+                        </span>
+
+                    </div>))}
+
+                </div>
+
+                <label className="mt-3 flex cursor-pointer items-center gap-2 text-xs font-semibold text-green-800">
+                    <input type="checkbox" checked={isReviewed} onChange={handleReviewChange} className="h-4 w-4 accent-green-700" />
+                    I have reviewed the dates above (DD-MM-YYYY).
+                </label>
 
             </div>)}
 
