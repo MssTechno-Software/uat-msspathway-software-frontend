@@ -852,11 +852,11 @@ const HRDashboard = () => {
                       setStatusFilter(status);
                       setPage(1);
                     }}
-                    className="h-[43px] min-w-[140px] rounded-[11px] border-[#D9E3D7] text-xs"
+                    className="h-[43px] min-w-[160px] rounded-[11px] border-[#D9E3D7] text-xs"
                   />
-                  <div className="rounded-[11px] border border-[#E1E7E1] bg-[#FAFCFA] px-3.5 py-2.5">
-                    <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#465149]">Finalized</p>
-                    <p className="mt-0.5 text-[15px] font-semibold text-[#285C32]">
+                  <div className="flex h-[43px] min-w-[160px] items-center justify-between gap-2 rounded-[11px] border border-[#D9E3D7] bg-[#FAFCFA] px-3.5">
+                    <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#465149]">Finalized</p>
+                    <p className="whitespace-nowrap text-[13px] font-semibold text-[#285C32]">
                       {activity?.finalized ?? placeholder}
                       <span className="ml-1 font-normal text-[#465149]">/ {activity?.total ?? placeholder}</span>
                     </p>
@@ -864,7 +864,7 @@ const HRDashboard = () => {
                   <button
                     type="button"
                     onClick={() => openDrawer("finalized")}
-                    className="group flex h-[43px] items-center gap-2 rounded-[11px] border border-[#D9E3D7] bg-white px-3.5 text-[12px] font-semibold text-[#35733C] transition-all duration-200 hover:border-[#BFD2BB] hover:bg-[#F8FBF7] active:scale-[0.98]"
+                    className="group flex h-[43px] min-w-[160px] items-center justify-between gap-2 rounded-[11px] border border-[#D9E3D7] bg-white px-3.5 text-[12px] font-semibold text-[#35733C] transition-all duration-200 hover:border-[#BFD2BB] hover:bg-[#F8FBF7] active:scale-[0.98]"
                   >
                     View all
                     <FiChevronRight size={13} className="transition-transform duration-200 group-hover:translate-x-0.5" />
