@@ -11,7 +11,6 @@ import {
     FiBell,
     FiLoader,
     FiRefreshCw,
-    FiSearch,
     FiCheck,
     FiTrendingUp,
     FiX,
@@ -22,6 +21,7 @@ import { FaRupeeSign } from "react-icons/fa";
 import api from "../api/axios";
 import ApiErrorModal from "../container/ApiErrorModal";
 import PayslipPDF from "../container/PayslipPDF";
+import SearchBox from "../container/SearchBox";
 import { getEmployeeId } from "../services/authSession";
 import { getApiErrorMessage } from "../utils/apiErrorHandler";
 import { Dropdown } from "./HRDashboardPage";
@@ -174,7 +174,7 @@ const EmployeePayslips = () => {
 
     const [showNotifications, setShowNotifications] = useState(false);
     const [searchTerm, setSearchTerm] = useState("");
-    const [debouncedSearch, setDebouncedSearch] = useState("");
+    const [appliedSearch, setAppliedSearch] = useState("");
     const [selectedYear, setSelectedYear] = useState(currentYear);
     const [selectedMonth, setSelectedMonth] = useState("");
 
@@ -184,6 +184,12 @@ const EmployeePayslips = () => {
 
     // Everything loaded or currently loading. Prevents duplicate requests.
     const requested = useRef(new Set());
+
+    // After a submitted search, the page scrolls to the matching section.
+    const [searchRun, setSearchRun] = useState(0);
+    const scrolledRun = useRef(0);
+    const currentSection = useRef(null);
+    const previousSection = useRef(null);
 
     const [downloadError, setDownloadError] = useState("");
     const [readNotificationIds, setReadNotificationIds] = useState([]);
@@ -222,25 +228,15 @@ const EmployeePayslips = () => {
         }
     }, [employeeCode]);
 
-    // Wait for typing to pause before searching on the backend.
-    useEffect(() => {
-        const timeoutId = window.setTimeout(
-            () => setDebouncedSearch(searchTerm.trim()),
-            400
-        );
-
-        return () => window.clearTimeout(timeoutId);
-    }, [searchTerm]);
-
     useEffect(() => {
         if (employeeCode) {
-            loadPayslips(selectedYear, selectedMonth, debouncedSearch);
+            loadPayslips(selectedYear, selectedMonth, appliedSearch);
         }
-    }, [employeeCode, selectedYear, selectedMonth, debouncedSearch, loadPayslips]);
+    }, [employeeCode, selectedYear, selectedMonth, appliedSearch, loadPayslips]);
 
     // Derived data
 
-    const result = results[getQueryKey(selectedYear, selectedMonth, debouncedSearch)];
+    const result = results[getQueryKey(selectedYear, selectedMonth, appliedSearch)];
     const loadError = employeeCode
         ? result?.error
         : "Your employee ID is not available. Please sign in again.";
@@ -252,13 +248,27 @@ const EmployeePayslips = () => {
     const topPayslip = data?.current;
     const previousPayslips = data?.previous || [];
 
+    // Wait for the results of the submitted search before scrolling.
+    useEffect(() => {
+        if (searchRun === scrolledRun.current || !result?.data) return;
+        scrolledRun.current = searchRun;
+
+        // The latest month is shown in the current card; other months below it.
+        const inCurrent = result.data.current?.month
+            ?.toLowerCase()
+            .includes(appliedSearch.toLowerCase());
+        const section = inCurrent ? currentSection : previousSection;
+
+        section.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, [searchRun, result, appliedSearch]);
+
     const availableYears = Array.from(
         { length: YEAR_OPTION_COUNT },
         (_, index) => String(currentYear - index)
     );
 
     const hasActiveFilters =
-        Boolean(searchTerm.trim()) ||
+        Boolean(searchTerm.trim() || appliedSearch) ||
         selectedYear !== currentYear ||
         selectedMonth !== "";
 
@@ -353,19 +363,17 @@ const EmployeePayslips = () => {
                         {/* Search  Filters  Notification */}
 
                         <div className="flex w-full min-w-0 flex-wrap items-center gap-2 lg:w-auto lg:justify-end">
-                            <div className="relative w-full sm:w-[250px]">
-                                <FiSearch
-                                    size={15}
-                                    className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
-                                />
-                                <input
-                                    type="text"
-                                    value={searchTerm}
-                                    onChange={(event) => setSearchTerm(event.target.value)}
-                                    placeholder="Search payslip..."
-                                    className="h-10 w-full rounded-xl border border-slate-200 bg-[#FAFBFA] pl-9 pr-3 text-xs font-medium text-slate-700 outline-none transition-all placeholder:text-slate-400 focus:border-[#BFD5BF] focus:bg-white focus:ring-4 focus:ring-[#4D8B4F]/[0.06]"
-                                />
-                            </div>
+                            <SearchBox
+                                value={searchTerm}
+                                appliedValue={appliedSearch}
+                                placeholder="Search payslips..."
+                                onChange={setSearchTerm}
+                                onSearch={(text) => {
+                                    setAppliedSearch(text);
+                                    if (text) setSearchRun((run) => run + 1);
+                                }}
+                                className="w-full sm:w-[250px]"
+                            />
 
                             <div className="w-24">
                                 <Dropdown
@@ -395,7 +403,7 @@ const EmployeePayslips = () => {
                                     type="button"
                                     onClick={() => {
                                         setSearchTerm("");
-                                        setDebouncedSearch("");
+                                        setAppliedSearch("");
                                         setSelectedYear(currentYear);
                                         setSelectedMonth("");
                                     }}
@@ -625,7 +633,7 @@ const EmployeePayslips = () => {
                                         loadPayslips(
                                             selectedYear,
                                             selectedMonth,
-                                            debouncedSearch
+                                            appliedSearch
                                         )
                                     }
                                     className="mt-5 inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition duration-200 hover:bg-slate-50 hover:shadow-md"
@@ -727,7 +735,7 @@ const EmployeePayslips = () => {
 
                 {/* Current Payslip */}
 
-                <section className="mt-8">
+                <section ref={currentSection} className="mt-8 scroll-mt-4">
                     <SectionHeading
                         eyebrow="Latest Statement"
                         title="Current Payslip"
@@ -745,7 +753,7 @@ const EmployeePayslips = () => {
                             icon={<FiFileText size={17} />}
                             title="No payslips found"
                             message={
-                                debouncedSearch || selectedMonth
+                                appliedSearch || selectedMonth
                                     ? "No payslip matches the selected search or filters."
                                     : `No finalized payslips are available for ${selectedYear}.`
                             }
@@ -1144,7 +1152,7 @@ const EmployeePayslips = () => {
 
                 {/* Previous Payslips */}
 
-                <section className="mt-8">
+                <section ref={previousSection} className="mt-8 scroll-mt-4">
                     <SectionHeading
                         eyebrow="Salary History"
                         title="Previous Payslips"
@@ -1183,7 +1191,7 @@ const EmployeePayslips = () => {
                                         No previous payslips
                                     </p>
                                     <p className="mt-1 text-[11px] text-slate-400">
-                                        {debouncedSearch || selectedMonth
+                                        {appliedSearch || selectedMonth
                                             ? "Try changing your search or filters."
                                             : `There are no earlier payslips for ${selectedYear}.`}
                                     </p>

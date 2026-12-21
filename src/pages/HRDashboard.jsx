@@ -5,6 +5,7 @@ import HRDashboardPage from "./HRDashboardPage";
 import HRLeaveManagement from "./HRLeaveManagement";
 import HRPayroll from "./HRPayroll";
 import HRReports from "./HRReports";
+import EmployeePayslips from "./EmployeePayslips";
 
 function HRDashboard() {
     return (
@@ -34,6 +35,16 @@ function HRDashboard() {
                 <Route
                     path="reports"
                     element={<HRReports />}
+                />
+
+                {/* HR's own payslips, same page as the employee sidebar */}
+                <Route
+                    path="payslips"
+                    element={
+                        <div className="p-3">
+                            <EmployeePayslips />
+                        </div>
+                    }
                 />
 
             </Routes>

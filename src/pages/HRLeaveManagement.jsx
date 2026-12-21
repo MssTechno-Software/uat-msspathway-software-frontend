@@ -24,6 +24,7 @@ import { FiLoader } from "react-icons/fi";
 import api from "../api/axios";
 import ApiErrorModal from "../container/ApiErrorModal";
 import { getApiErrorMessage } from "../utils/apiErrorHandler";
+import SearchBox from "../container/SearchBox";
 import { Dropdown } from "./HRDashboardPage";
 
 const STATUS_OPTIONS = [
@@ -355,7 +356,8 @@ const HRLeaveManagement = () => {
   const [selectedEmployee, setSelectedEmployee] = useState(null);
   const [showFilters, setShowFilters] = useState(false);
 
-  const [debouncedSearch, setDebouncedSearch] = useState("");
+  // Set only when the search box is submitted, so typing sends no request.
+  const [appliedSearch, setAppliedSearch] = useState("");
   const [pages, setPages] = useState({ requests: 1, balances: 1, history: 1 });
   const [calendarMonth, setCalendarMonth] = useState(() =>
     toDateKey(new Date()).slice(0, 7)
@@ -420,20 +422,6 @@ const HRLeaveManagement = () => {
     return { ...first, items };
   }, [getOnce]);
 
-  // Wait for typing to pause before searching on the backend.
-  useEffect(() => {
-    const timeoutId = window.setTimeout(() => {
-      const nextSearch = search.trim();
-
-      if (nextSearch !== debouncedSearch) {
-        setDebouncedSearch(nextSearch);
-        setPages((prev) => ({ ...prev, requests: 1 }));
-      }
-    }, 400);
-
-    return () => window.clearTimeout(timeoutId);
-  }, [search, debouncedSearch]);
-
   // Load the active tab. Every response also carries the overview cards.
   // Status and page changes reuse the loaded rows.
   useEffect(() => {
@@ -443,7 +431,7 @@ const HRLeaveManagement = () => {
       const params = {};
 
       if (activeTab === "requests") {
-        if (debouncedSearch) params.search = debouncedSearch;
+        if (appliedSearch) params.search = appliedSearch;
         if (leaveTypeFilter !== "all") params.leave_type = leaveTypeFilter;
       }
 
@@ -488,7 +476,7 @@ const HRLeaveManagement = () => {
     };
   }, [
     activeTab,
-    debouncedSearch,
+    appliedSearch,
     leaveTypeFilter,
     calendarMonth,
     reload,
@@ -540,6 +528,7 @@ const HRLeaveManagement = () => {
 
   const openPendingRequests = () => {
     setSearch("");
+    setAppliedSearch("");
     setLeaveTypeFilter("all");
     setStatusFilter("pending");
     setShowFilters(true);
@@ -1232,36 +1221,17 @@ const HRLeaveManagement = () => {
 
                 <div className="flex flex-col sm:flex-row gap-3">
 
-                  <div className="relative">
-
-                    <Search
-                      size={17}
-                      className="
-                        absolute left-3 top-1/2
-                        -translate-y-1/2
-                        text-gray-600
-                      "
-                    />
-
-                    <input
-                      value={search}
-                      onChange={(e) => setSearch(e.target.value)}
-                      placeholder="Search employee..."
-                      className="
-                        w-full sm:w-64
-                        pl-10 pr-4 py-2.5
-                        rounded-xl
-                        border border-[#DDD9D2]
-                        bg-[#FAFAF8]
-                        text-sm
-                        outline-none
-                        focus:border-[#4D8B4F]
-                        focus:ring-2
-                        focus:ring-[#4D8B4F]/10
-                      "
-                    />
-
-                  </div>
+                  <SearchBox
+                    value={search}
+                    appliedValue={appliedSearch}
+                    placeholder="Search employees..."
+                    onChange={setSearch}
+                    onSearch={(text) => {
+                      setAppliedSearch(text);
+                      changePage("requests", 1);
+                    }}
+                    className="w-full sm:w-64"
+                  />
 
                   <button
                     onClick={() => setShowFilters(!showFilters)}
@@ -1324,6 +1294,7 @@ const HRLeaveManagement = () => {
                       setStatusFilter("all");
                       setLeaveTypeFilter("all");
                       setSearch("");
+                      setAppliedSearch("");
                       changePage("requests", 1);
                     }}
                     className="

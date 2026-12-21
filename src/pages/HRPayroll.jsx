@@ -16,7 +16,6 @@ import {
   FiLock,
   FiPlus,
   FiRefreshCw,
-  FiSearch,
   FiTrash2,
   FiUserCheck,
   FiUsers,
@@ -25,7 +24,9 @@ import {
 import api from "../api/axios";
 import ApiErrorModal from "../container/ApiErrorModal";
 import PayslipPDF from "../container/PayslipPDF";
+import SearchBox from "../container/SearchBox";
 import { getApiErrorMessage } from "../utils/apiErrorHandler";
+import { canManagePayroll } from "../utils/payrollPermissions";
 import { Dropdown } from "./HRDashboardPage";
 
 const PAGE_SIZE = 10;
@@ -522,7 +523,9 @@ const HRPayroll = () => {
     ? monthParam
     : monthOptions[0].value;
 
+  // "search" is the typed text. The list changes only when it is submitted.
   const [search, setSearch] = useState("");
+  const [appliedSearch, setAppliedSearch] = useState("");
   const [page, setPage] = useState(1);
 
   // Saved API responses, so going back to a section needs no new request.
@@ -597,6 +600,9 @@ const HRPayroll = () => {
     : null;
   const employeeCode = employee?.employee_id;
 
+  // HR can view their own payroll, but only Super Admin can change it.
+  const canManage = canManagePayroll(employeeCode);
+
   /* =======================================================
      SALARY STRUCTURE
      ======================================================= */
@@ -649,7 +655,7 @@ const HRPayroll = () => {
   const payslipEntry = payslips[payslipKey];
   const payslip = payslipEntry?.data;
   const finalized = isPayslipFinalized(payslip);
-  const canEdit = Boolean(payslip?.can_edit) && !finalized;
+  const canEdit = canManage && Boolean(payslip?.can_edit) && !finalized;
 
   const step =
     structure && openStep === employeeCode ? "payslip" : "structure";
@@ -699,7 +705,7 @@ const HRPayroll = () => {
   const isEditing =
     step === "payslip"
       ? Boolean(activeDraft) && canEdit
-      : Boolean(activeDraft) || needsStructure;
+      : canManage && (Boolean(activeDraft) || needsStructure);
 
   const getSavedForm = () =>
     step === "payslip"
@@ -763,6 +769,15 @@ const HRPayroll = () => {
      ======================================================= */
 
   const runSave = async (title, fallback, request) => {
+    // Every payroll change goes through here.
+    if (!canManagePayroll(employeeCode)) {
+      setApiError({
+        title,
+        message: "You do not have permission to change this payroll record.",
+      });
+      return;
+    }
+
     // The ref blocks a second click before the button re-renders.
     if (saveInProgress.current) return;
 
@@ -917,7 +932,7 @@ const HRPayroll = () => {
      ======================================================= */
 
   const renderEmployeeList = () => {
-    const query = search.trim().toLowerCase();
+    const query = appliedSearch.toLowerCase();
     const matches = employees.filter((item) =>
       `${item.name} ${item.employee_id}`.toLowerCase().includes(query)
     );
@@ -959,22 +974,17 @@ const HRPayroll = () => {
                 Choose an employee to set up the salary and prepare the payslip.
               </p>
             </div>
-            <div className="relative w-full sm:w-72">
-              <FiSearch
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"
-                size={15}
-              />
-              <input
-                aria-label="Search employee or ID"
-                value={search}
-                onChange={(event) => {
-                  setSearch(event.target.value);
-                  setPage(1);
-                }}
-                placeholder="Search employee or ID"
-                className={`${inputClass} pl-9`}
-              />
-            </div>
+            <SearchBox
+              value={search}
+              appliedValue={appliedSearch}
+              placeholder="Search employees..."
+              onChange={setSearch}
+              onSearch={(text) => {
+                setAppliedSearch(text);
+                setPage(1);
+              }}
+              className="w-full sm:w-72"
+            />
           </div>
 
           {employeeList?.error ? (
@@ -1306,6 +1316,17 @@ const HRPayroll = () => {
       );
     }
 
+    if (!structure && !canManage) {
+      return (
+        <Notice
+          icon={<FiInfo size={18} />}
+          title="Salary structure is not available"
+        >
+          No salary structure has been saved for {employee.name} yet.
+        </Notice>
+      );
+    }
+
     return (
       <section className={cardClass}>
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4 sm:px-6">
@@ -1319,7 +1340,7 @@ const HRPayroll = () => {
                 : `For ${employee.name} only`}
             </p>
           </div>
-          {!isEditing && (
+          {!isEditing && canManage && (
             <button
               type="button"
               onClick={() => updateForm({})}

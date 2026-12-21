@@ -18,6 +18,7 @@ import {
 import api from "../api/axios";
 import ApiErrorModal from "../container/ApiErrorModal";
 import { getApiErrorMessage } from "../utils/apiErrorHandler";
+import SearchBox from "../container/SearchBox";
 
 const PAGE_SIZE = 5;
 const FETCH_PAGE_SIZE = 100;
@@ -289,7 +290,8 @@ const HRDashboard = () => {
   const navigate = useNavigate();
   const [drawer, setDrawer] = useState(null);
   const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
+  // Set only when the search box is submitted, so typing sends no request.
+  const [appliedSearch, setAppliedSearch] = useState("");
   const [monthOptions] = useState(getMonthOptions);
   const [selectedMonth, setSelectedMonth] = useState(monthOptions[0].value);
   const [statusFilter, setStatusFilter] = useState("finalized");
@@ -312,24 +314,6 @@ const HRDashboard = () => {
 
   const [acceptingId, setAcceptingId] = useState(null);
   const acceptInProgress = useRef(false);
-
-  /* =======================================================
-     SEARCH
-     Wait for typing to pause before searching on the backend.
-     ======================================================= */
-
-  useEffect(() => {
-    const timeoutId = window.setTimeout(() => {
-      const nextSearch = search.trim();
-
-      if (nextSearch !== debouncedSearch) {
-        setDebouncedSearch(nextSearch);
-        setPage(1);
-      }
-    }, 400);
-
-    return () => window.clearTimeout(timeoutId);
-  }, [search, debouncedSearch]);
 
   /* =======================================================
      DASHBOARD SUMMARY
@@ -369,8 +353,8 @@ const HRDashboard = () => {
     };
 
     loadSummary("");
-    if (debouncedSearch) loadSummary(debouncedSearch);
-  }, [selectedMonth, debouncedSearch, reload]);
+    if (appliedSearch) loadSummary(appliedSearch);
+  }, [selectedMonth, appliedSearch, reload]);
 
   /* =======================================================
      HOLIDAYS
@@ -439,7 +423,7 @@ const HRDashboard = () => {
      ======================================================= */
 
   const summaryKey = getSummaryKey(selectedMonth, "");
-  const tableKey = getSummaryKey(selectedMonth, debouncedSearch);
+  const tableKey = getSummaryKey(selectedMonth, appliedSearch);
   const summary = results[summaryKey]?.summary;
   const monthEmployees = results[summaryKey]?.employees || [];
   const activity = summary?.finalization_activity;
@@ -493,7 +477,7 @@ const HRDashboard = () => {
 
   const getEmptyMessage = () => {
     if (!tableResult) return "Employees could not be loaded";
-    if (debouncedSearch || statusFilter === "all") return "No employees found";
+    if (appliedSearch || statusFilter === "all") return "No employees found";
 
     return statusFilter === "finalized"
       ? `No timesheets finalized for ${currentMonth.label} yet`
@@ -652,20 +636,17 @@ const HRDashboard = () => {
 
             {/* SEARCH */}
 
-            <div className="relative">
-              <FiSearch
-                size={16}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-[#465149]"
-              />
-
-              <input
-                type="text"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search employee..."
-                className="h-10 w-[210px] rounded-lg border border-[#D6DED6] bg-white pl-9 pr-3 text-sm shadow-sm outline-none transition-all duration-200 placeholder:text-[#68756C] hover:border-[#C5D0C5] focus:border-[#4D8B4F] focus:ring-2 focus:ring-[#4D8B4F]/10"
-              />
-            </div>
+            <SearchBox
+              value={search}
+              appliedValue={appliedSearch}
+              placeholder="Search employees..."
+              onChange={setSearch}
+              onSearch={(text) => {
+                setAppliedSearch(text);
+                setPage(1);
+              }}
+              className="w-[210px]"
+            />
 
             {/* MONTH DROPDOWN */}
 
@@ -1023,12 +1004,12 @@ const HRDashboard = () => {
                     <p className="mt-3 text-[13px] font-semibold text-[#465149]">
                       {getEmptyMessage()}
                     </p>
-                    {tableResult && debouncedSearch && (
+                    {tableResult && appliedSearch && (
                       <p className="mt-1 text-[12px] text-[#465149]">
                         Try another employee name or ID.
                       </p>
                     )}
-                    {tableResult && !debouncedSearch && statusFilter === "finalized" && monthEmployees.length > 0 && (
+                    {tableResult && !appliedSearch && statusFilter === "finalized" && monthEmployees.length > 0 && (
                       <button
                         type="button"
                         onClick={() => {

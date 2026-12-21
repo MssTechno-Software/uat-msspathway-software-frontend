@@ -24,13 +24,36 @@ import { useState } from "react";
 import api from "../api/axios";
 import { clearAuthSession, getAccessToken, getEmployeeId, getUserRole } from "../services/authSession";
 
+// Each dashboard has its own sidebar, so the open state is kept for the tab.
+const SIDEBAR_KEY = "msspathway.sidebarOpen";
+
+const getSavedOpen = () => {
+    try {
+        return sessionStorage.getItem(SIDEBAR_KEY) === "true";
+    } catch {
+        return false;
+    }
+};
+
 function Sidebar({ children }) {
     const navigate = useNavigate();
 
     const role = getUserRole();
     const employee_id = getEmployeeId();
 
-    const [openSidebar, setOpenSidebar] = useState(false);
+    const [openSidebar, setOpenSidebar] = useState(getSavedOpen);
+
+    const toggleSidebar = () => {
+        const nextOpen = !openSidebar;
+
+        setOpenSidebar(nextOpen);
+
+        try {
+            sessionStorage.setItem(SIDEBAR_KEY, String(nextOpen));
+        } catch {
+            // The sidebar still works without saved state.
+        }
+    };
 
     const handleLogout = async () => {
         const token = getAccessToken();
@@ -63,7 +86,7 @@ function Sidebar({ children }) {
 
                 {/* TOGGLE BUTTON */}
                 <button
-                    onClick={() => setOpenSidebar(!openSidebar)}
+                    onClick={toggleSidebar}
                     className="
                         absolute
                         top-5
@@ -275,9 +298,13 @@ function Sidebar({ children }) {
                         </NavLink>
 
                         {/* PAYSLIPS */}
-                        {role === "employee" && (
+                        {(role === "employee" || role === "hr") && (
                             <NavLink
-                                to="/employee-dashboard/payslips"
+                                to={
+                                    role === "hr"
+                                        ? "/hr-dashboard/payslips"
+                                        : "/employee-dashboard/payslips"
+                                }
                                 className={({ isActive }) =>
                                     `
                                   flex items-center gap-3

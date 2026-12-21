@@ -527,7 +527,7 @@ function Leave() {
                           className="w-full border border-gray-200 p-2.5 pl-10 rounded-xl text-sm focus:ring-2 focus:ring-green-600 focus:border-green-600 outline-none"
                           shouldCloseOnSelect={true}
                           closeOnScroll={false}
-                          onClickOutside={(e) => e.preventDefault()}
+                          popperProps={{ strategy: "fixed" }}
                         />
                       </div>
                     </div>
@@ -555,7 +555,7 @@ function Leave() {
                             className="w-full border border-gray-200 p-2.5 pl-10 rounded-xl text-sm focus:ring-2 focus:ring-green-600 focus:border-green-600 outline-none"
                             shouldCloseOnSelect={true}
                             closeOnScroll={false}
-                            onClickOutside={(e) => e.preventDefault()}
+                            popperProps={{ strategy: "fixed" }}
                           />
                         </div>
                       </div>
@@ -581,7 +581,7 @@ function Leave() {
                             className="w-full border border-gray-200 p-2.5 pl-10 rounded-xl text-sm focus:ring-2 focus:ring-green-600 focus:border-green-600 outline-none"
                             shouldCloseOnSelect={true}
                             closeOnScroll={false}
-                            onClickOutside={(e) => e.preventDefault()}
+                            popperProps={{ strategy: "fixed" }}
                           />
                         </div>
                       </div>
