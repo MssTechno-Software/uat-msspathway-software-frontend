@@ -71,6 +71,33 @@ function Sidebar({ children }) {
             navigate("/login");
         }
     };
+
+    // HR sees this tab right after My Profile; super admin sees it with the other HR tabs.
+    const hrDashboardLink = (
+        <NavLink
+            to={
+                role === "super admin"
+                    ? "/super-admin-dashboard/hr-dashboard/dashboard"
+                    : "/hr-dashboard/dashboard"
+            }
+            className={({ isActive }) => `
+                flex items-center gap-3
+                px-4 py-3 rounded-xl
+                transition-all duration-200
+                ${isActive
+                    ? "bg-green-800"
+                    : "hover:bg-green-700"
+                }
+            `}
+        >
+            <FiGrid size={20} />
+
+            {openSidebar && (
+                <span>HR Dashboard</span>
+            )}
+        </NavLink>
+    );
+
     return (
         <div className="flex min-h-screen">
 
@@ -187,6 +214,9 @@ function Sidebar({ children }) {
                                 )}
                             </NavLink>
                         )}
+
+                        {/* HR DASHBOARD (HR) */}
+                        {role === "hr" && hrDashboardLink}
 
                         {/* CLIENTS */}
                         {role !== "hr" && (
@@ -349,31 +379,8 @@ function Sidebar({ children }) {
                             </NavLink>
                         )}
 
-                        {/* HR DASHBOARD */}
-                        {(role === "hr" || role === "super admin") && (
-                            <NavLink
-                                to={
-                                    role === "super admin"
-                                        ? "/super-admin-dashboard/hr-dashboard/dashboard"
-                                        : "/hr-dashboard/dashboard"
-                                }
-                                className={({ isActive }) => `
-                                    flex items-center gap-3
-                                    px-4 py-3 rounded-xl
-                                    transition-all duration-200
-                                    ${isActive
-                                        ? "bg-green-800"
-                                        : "hover:bg-green-700"
-                                    }
-                                `}
-                            >
-                                <FiGrid size={20} />
-
-                                {openSidebar && (
-                                    <span>HR Dashboard</span>
-                                )}
-                            </NavLink>
-                        )}
+                        {/* HR DASHBOARD (SUPER ADMIN) */}
+                        {role === "super admin" && hrDashboardLink}
 
                         {/* HR LEAVE MANAGEMENT */}
                         {(role === "hr" || role === "super admin") && (
