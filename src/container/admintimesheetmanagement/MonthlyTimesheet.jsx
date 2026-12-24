@@ -323,7 +323,7 @@ function MonthlyTimesheet() {
                 {/* Month header */}
 
                 <div
-                    className="mb-7 flex flex-wrap items-center justify-end gap-2 -mt-[20px] sm:gap-4 sm:-mt-[38px]"
+                    className="mb-7 flex flex-wrap items-center justify-end gap-2 max-sm:mt-4 max-sm:justify-start sm:gap-4 sm:-mt-[38px]"
                 >
                     {/* Month Navigation */}
 
@@ -354,7 +354,7 @@ function MonthlyTimesheet() {
                                 )
                             }
                             disabled={loading}
-                            className="h-8 w-[132px] min-w-0 rounded-md cursor-pointer border sm:h-9 sm:w-auto sm:min-w-[130px] border-[#ddd6d1] bg-white px-3 text-[13px] font-medium text-[#0b1b35] outline-none focus:border-[#6b2d1a]"
+                            className="h-8 w-[160px] min-w-0 rounded-md cursor-pointer border sm:h-9 sm:w-auto sm:min-w-[130px] border-[#ddd6d1] bg-white px-3 text-[13px] font-medium text-[#0b1b35] outline-none focus:border-[#6b2d1a]"
                         >
                             {Array.from(
                                 { length: 13 },
@@ -713,11 +713,11 @@ function EmployeeRow({
                         </div>
                     )}
 
-                    <div>
+                    <div className="max-lg:min-w-0">
                         {/* Employee Name */}
 
                         <div
-                            className="min-w-0 truncate text-[13px] font-semibold text-[#0b1b35]"
+                            className="min-w-0 truncate max-lg:whitespace-normal text-[13px] font-semibold text-[#0b1b35]"
                         >
                             {employeeName}
                         </div>

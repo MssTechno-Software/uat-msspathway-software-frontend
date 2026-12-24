@@ -1204,6 +1204,7 @@ const HRLeaveManagement = () => {
                           text-[#806027]
                           text-xs
                           font-bold
+                          max-sm:whitespace-nowrap
                         "
                       >
                         {pendingCount} pending
@@ -1840,9 +1841,9 @@ const HRLeaveManagement = () => {
             </div>
 
 
-            <div className="mt-6 border border-[#E8E4DD] rounded-xl overflow-hidden">
+            <div className="mt-6 border border-[#E8E4DD] rounded-xl overflow-hidden max-md:overflow-x-auto">
 
-              <div className="grid grid-cols-7 bg-[#F8F6F2] border-b border-[#E8E4DD]">
+              <div className="grid grid-cols-7 bg-[#F8F6F2] border-b border-[#E8E4DD] max-md:min-w-[680px]">
 
                 {[
                   "Mon",
@@ -1884,7 +1885,7 @@ const HRLeaveManagement = () => {
                 />
               ) : (
 
-              <div className={`grid grid-cols-7 ${refreshingClass}`}>
+              <div className={`grid grid-cols-7 max-md:min-w-[680px] ${refreshingClass}`}>
 
                 {calendarCells.map((day, index) => (
 
@@ -2286,13 +2287,14 @@ const HRLeaveManagement = () => {
                 "
               >
 
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between max-sm:gap-3">
 
                   <div className="flex items-center gap-4">
 
                     <div
                       className="
                         w-12 h-12
+                        max-sm:shrink-0
                         rounded-full
                         bg-[#E8F1E5]
                         text-[#39733A]

@@ -932,7 +932,7 @@ function ClientProfile() {
             <button
               type="button"
               onClick={() => setShowPhotoModal(true)}
-              className="absolute bottom-0 right-0 z-10 bg-white p-2 rounded-full shadow cursor-pointer"
+              className="absolute top-16 sm:top-20 right-0 z-10 bg-white p-2 rounded-full shadow cursor-pointer"
               aria-label="Edit client profile photo"
             >
               {profileUrl ? <FiEdit /> : <FiUpload />}
@@ -1095,12 +1095,12 @@ function ClientProfile() {
                 {/* Left Side*/}
                 <div className="flex items-start sm:items-center gap-4 w-full">
 
-                  <div className="w-10 h-10 bg-green-800 text-green-800 flex items-center justify-center rounded-lg">
+                  <div className="w-10 h-10 shrink-0 bg-green-800 text-green-800 flex items-center justify-center rounded-lg">
                     📄
                   </div>
 
                   <div>
-                    <p className="text-sm font-semibold text-gray-800">
+                    <p className="text-sm font-semibold text-gray-800 wrap-anywhere">
                       {fileName}
                     </p>
 
@@ -1295,7 +1295,7 @@ function ClientProfile() {
       {showLinkModal && (
         <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
 
-          <div className="bg-white w-96 rounded-2xl shadow-xl p-6 relative">
+          <div className="bg-white w-96 max-w-[92vw] rounded-2xl shadow-xl p-6 relative">
 
             <h2 className="text-xl font-semibold mb-4 border-b border-gray-200 pb-3 cursor-pointer">
               Add Link
@@ -1348,7 +1348,7 @@ function ClientProfile() {
       {showPhotoModal && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
 
-          <div className="bg-white p-6 rounded-2xl w-96 shadow-xl relative">
+          <div className="bg-white p-6 rounded-2xl w-96 max-w-[92vw] shadow-xl relative">
             <h2 className="text-lg font-semibold mb-4 text-center">
               Upload Profile Photo
             </h2>

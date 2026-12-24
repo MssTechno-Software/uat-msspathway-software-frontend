@@ -465,8 +465,8 @@ function LeaveRequests() {
               </button>
             </div>
           ) : (
-          <div className="overflow-x-auto w-full">
-            <div className="min-w-275 bg-white rounded-3xl shadow-md border border-gray-100 overflow-hidden">
+          <div className="overflow-x-auto w-full max-lg:@container">
+            <div className="min-w-275 bg-white rounded-3xl shadow-md border border-gray-100 overflow-hidden max-lg:overflow-clip">
               {/* Header */}
               <div className="grid grid-cols-8 px-4 md:px-8 py-6 bg-gray-100 text-sm md:text-md tracking-widest text-black font-semibold uppercase">
                 <div className="col-span-2">Employee</div>
@@ -576,7 +576,7 @@ function LeaveRequests() {
               )}
 
               {filteredRequests.length > 0 && (
-                <div className="flex flex-col lg:flex-row justify-between items-center gap-4 px-4 md:px-8 py-4 border-t border-gray-200 bg-gray-50">
+                <div className="flex flex-col lg:flex-row justify-between items-center gap-4 px-4 md:px-8 py-4 border-t border-gray-200 bg-gray-50 max-lg:sticky max-lg:left-0 max-lg:w-[100cqw]">
 
                   {/* Showing entries */}
                   <p className="text-sm text-gray-500">

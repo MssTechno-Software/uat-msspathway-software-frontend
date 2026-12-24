@@ -5,6 +5,7 @@ import api from "../api/axios";
 import { useNavigate } from "react-router-dom";
 import { getApiErrorMessage } from "../utils/apiErrorHandler";
 import ApiErrorModal from "../container/ApiErrorModal";
+import { MobileHeaderSearch } from "../container/MobileHeader";
 
 function Employees() {
   const [employees, setEmployees] = useState([]);
@@ -237,18 +238,20 @@ function Employees() {
       )}
       <div className="p-6">
         {/* SEARCH */}
-        <div className="w-full sm:w-1/2 mb-4">
-          <div className="flex items-center bg-gray-100 px-4 py-2 rounded-full">
-            <FiSearch className="mr-2 text-gray-400" />
-            <input
-              placeholder="Search employees..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="bg-transparent outline-none w-full"
-            />
-            {search && <FiX onClick={() => setSearch("")} />}
+        <MobileHeaderSearch active={Boolean(search)}>
+          <div className="w-full sm:w-1/2 mb-4">
+            <div className="flex items-center bg-gray-100 px-4 py-2 rounded-full">
+              <FiSearch className="mr-2 text-gray-400" />
+              <input
+                placeholder="Search employees..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="bg-transparent outline-none w-full"
+              />
+              {search && <FiX onClick={() => setSearch("")} />}
+            </div>
           </div>
-        </div>
+        </MobileHeaderSearch>
 
         {/* HEADER */}
         <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-6">
@@ -269,7 +272,8 @@ function Employees() {
 
         {/* TABLE */}
         <div className="bg-white rounded-xl shadow overflow-hidden">
-          <table className="w-full text-md">
+          <div className="overflow-x-auto">
+          <table className="w-full text-md max-md:min-w-[860px]">
             <thead className="bg-gray-100 text-gray-800">
               <tr className="border-b border-gray-200">
                 <th className="p-4 text-left">ID</th>
@@ -326,9 +330,10 @@ function Employees() {
               )}
             </tbody>
           </table>
+          </div>
 
           {/* PAGINATION */}
-          <div className="flex justify-between p-4 bg-gray-50">
+          <div className="flex justify-between p-4 bg-gray-50 max-md:flex-col max-md:items-center max-md:gap-3">
             {/* LEFT SIDE */}
             <p className="text-gray-500 text-sm">
               {filteredEmployees.length === 0
@@ -336,7 +341,7 @@ function Employees() {
                 : `Showing ${currentEmployees.length} of ${filteredEmployees.length} employees`}
             </p>
 
-            <div className="flex gap-2">
+            <div className="flex gap-2 max-md:flex-wrap max-md:justify-center">
               {/* FIRST PAGE */}
               <button
                 onClick={() => setCurrentPage(1)}

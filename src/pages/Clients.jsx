@@ -7,6 +7,7 @@ import { API_BASE_URL } from "../api/axios";
 import ApiErrorModal from "../container/ApiErrorModal";
 import { getApiErrorMessage } from "../utils/apiErrorHandler";
 import { getAccessToken, getUserRole } from "../services/authSession";
+import { MobileHeaderSearch } from "../container/MobileHeader";
 
 const statusMap = {
     Active: "A",
@@ -362,28 +363,30 @@ function Clients() {
             ) : (
                 <>
             {/* SEARCH */}
-            <div className="w-full sm:w-1/2">
-                <div className="relative flex items-center bg-gray-100 px-4 py-2 rounded-full shadow-sm">
+            <MobileHeaderSearch active={Boolean(search)}>
+                <div className="w-full sm:w-1/2">
+                    <div className="relative flex items-center bg-gray-100 px-4 py-2 rounded-full shadow-sm">
 
-                    <FiSearch className="text-gray-400 mr-2" />
+                        <FiSearch className="text-gray-400 mr-2" />
 
-                    <input
-                        type="text"
-                        placeholder="Search clients..."
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                        className="bg-transparent outline-none w-full text-sm"
-                    />
-
-                    {search && (
-                        <FiX
-                            onClick={() => setSearch("")}
-                            className="text-gray-400 hover:text-gray-600 cursor-pointer"
+                        <input
+                            type="text"
+                            placeholder="Search clients..."
+                            value={search}
+                            onChange={(e) => setSearch(e.target.value)}
+                            className="bg-transparent outline-none w-full text-sm"
                         />
-                    )}
 
+                        {search && (
+                            <FiX
+                                onClick={() => setSearch("")}
+                                className="text-gray-400 hover:text-gray-600 cursor-pointer"
+                            />
+                        )}
+
+                    </div>
                 </div>
-            </div>
+            </MobileHeaderSearch>
 
             {/* HEADER */}
             <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-6 pt-2">

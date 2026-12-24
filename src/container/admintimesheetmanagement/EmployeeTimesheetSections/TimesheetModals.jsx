@@ -71,7 +71,7 @@ export default function TimesheetModals({
                   <div className="flex items-start justify-between gap-4">
                     <div>
                       <div className="flex items-center gap-2">
-                        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+                        <div className="flex h-9 w-9 max-sm:shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
                           <Copy size={17} />
                         </div>
                         <div>
@@ -145,7 +145,7 @@ export default function TimesheetModals({
                           Only unlogged days from {monthLabel} can be selected.
                         </p>
                       </div>
-                      <span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-semibold text-slate-600">
+                      <span className="max-sm:shrink-0 rounded-full bg-slate-100 px-2 py-1 text-[10px] font-semibold text-slate-600">
                         {copyTargetDays.length} selected
                       </span>
                     </div>

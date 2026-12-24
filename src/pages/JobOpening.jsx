@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import ApiErrorModal from "../container/ApiErrorModal";
 import { getApiErrorMessage } from "../utils/apiErrorHandler";
+import { MobileHeaderSearch } from "../container/MobileHeader";
 
 const dispatchSessionExpiredIfNeeded = (error) => {
     if (error?.response?.status !== 401 && error?.status !== 401) {
@@ -570,24 +571,26 @@ const JobOpening = () => {
 
                     {/* SEARCH BAR */}
 
-                    <div
-                        className="mb-7 flex items-center rounded-2xl max-w-xl border border-transparent bg-[#f3f4f6] px-4 shadow-sm transition-all duration-300 focus-within:bg-white focus-within:ring-2 focus-within:ring-[#4D8B4F]/10"
-                    >
-                        <Search
-                            size={22}
-                            className="shrink-0 text-slate-600"
-                        />
+                    <MobileHeaderSearch active={Boolean(search)}>
+                        <div
+                            className="mb-7 flex items-center rounded-2xl max-w-xl border border-transparent bg-[#f3f4f6] px-4 shadow-sm transition-all duration-300 focus-within:bg-white focus-within:ring-2 focus-within:ring-[#4D8B4F]/10"
+                        >
+                            <Search
+                                size={22}
+                                className="shrink-0 text-slate-600"
+                            />
 
-                        <input
-                            type="text"
-                            value={search}
-                            onChange={(e) => {
-                                setSearch(e.target.value);
-                            }}
-                            placeholder="Search by company, role, or location..."
-                            className="h-14 w-full bg-transparent px-4 text-[15px] text-slate-800 outline-none placeholder:text-slate-400"
-                        />
-                    </div>
+                            <input
+                                type="text"
+                                value={search}
+                                onChange={(e) => {
+                                    setSearch(e.target.value);
+                                }}
+                                placeholder="Search by company, role, or location..."
+                                className="h-14 w-full bg-transparent px-4 text-[15px] text-slate-800 outline-none placeholder:text-slate-400"
+                            />
+                        </div>
+                    </MobileHeaderSearch>
 
                     {/* TITLE + FILTERS*/}
 

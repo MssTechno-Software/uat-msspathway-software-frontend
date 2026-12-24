@@ -23,7 +23,7 @@ function App() {
       <Route path="/dashboard/*" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
       <Route path="/employee-dashboard/*" element={<ProtectedRoute><EmployeeDashboard /></ProtectedRoute>} />
       <Route path="/super-admin-dashboard/*" element={<ProtectedRoute><SuperAdminDashboard /></ProtectedRoute>} />
-      {/* HR DASHBOARD — UI TESTING ONLY */}
+      {/* HR section: HR users land here after login */}
       <Route path="/hr-dashboard/*" element={
         <ProtectedRoute>
           <HRDashboard />

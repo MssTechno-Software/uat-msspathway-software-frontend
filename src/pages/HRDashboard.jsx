@@ -14,12 +14,13 @@ function HRDashboard() {
 
                 <Route
                     path="/"
-                    element={<Navigate to="dashboard" />}
+                    element={<HRDashboardPage />}
                 />
 
+                {/* Old URL, kept so saved links still open the dashboard */}
                 <Route
                     path="dashboard"
-                    element={<HRDashboardPage />}
+                    element={<Navigate to="/hr-dashboard" replace />}
                 />
 
                 <Route

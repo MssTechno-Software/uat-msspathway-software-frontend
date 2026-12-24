@@ -365,17 +365,17 @@ const LinesEditor = ({ title, addLabel, rows, error, onChange }) => {
         </p>
       )}
 
-      <div className="space-y-2.5">
+      <div className="space-y-2.5 max-sm:space-y-5">
         {rows.map((row, index) => (
-          <div key={index} className="flex items-center gap-2">
+          <div key={index} className="flex items-center gap-2 max-sm:flex-wrap">
             <input
               aria-label={`${title} name ${index + 1}`}
               placeholder="Name"
               value={row.name}
               onChange={(event) => updateRow(index, "name", event.target.value)}
-              className={`${inputClass} min-w-0 flex-1`}
+              className={`${inputClass} min-w-0 flex-1 max-sm:basis-full`}
             />
-            <div className="w-32 shrink-0">
+            <div className="w-32 shrink-0 max-sm:flex-1">
               <input
                 type="number"
                 min="0"

@@ -5,6 +5,7 @@ import { useParams } from "react-router-dom";
 import api from "../api/axios";
 import ApiErrorModal from "../container/ApiErrorModal";
 import { getApiErrorMessage } from "../utils/apiErrorHandler";
+import { MobileHeaderSearch } from "../container/MobileHeader";
 
 const getCredentialErrorMessage = (error, fallbackMessage) => {
     if (error?.response?.status === 401) {
@@ -328,27 +329,29 @@ function Credentials() {
                         <div className="flex flex-col sm:flex-row gap-3 w-full xl:w-auto">
 
                             {/* SEARCH BAR */}
-                            <div className="flex items-center bg-gray-100 px-3 py-2 rounded-full shadow-sm w-full sm:w-auto">
-                                <FiSearch className="text-gray-400 mr-2" />
-                                <input
-                                    placeholder="Search portals..."
-                                    value={search}
-                                    onChange={(e) => setSearch(e.target.value)}
-                                    className="outline-none w-full bg-transparent text-sm min-w-0 sm:min-w-55"
-                                />
+                            <MobileHeaderSearch active={Boolean(search)}>
+                                <div className="flex items-center bg-gray-100 px-3 py-2 rounded-full shadow-sm w-full sm:w-auto">
+                                    <FiSearch className="text-gray-400 mr-2" />
+                                    <input
+                                        placeholder="Search portals..."
+                                        value={search}
+                                        onChange={(e) => setSearch(e.target.value)}
+                                        className="outline-none w-full bg-transparent text-sm min-w-0 sm:min-w-55"
+                                    />
 
-                                {search && (
-                                    <button
-                                        onClick={() => {
-                                            setSearch("");
-                                            setCurrentPage(1);
-                                        }}
-                                        className="ml-2 text-gray-400 hover:text-gray-700 transition cursor-pointer"
-                                    >
-                                        <FiX size={16} />
-                                    </button>
-                                )}
-                            </div>
+                                    {search && (
+                                        <button
+                                            onClick={() => {
+                                                setSearch("");
+                                                setCurrentPage(1);
+                                            }}
+                                            className="ml-2 text-gray-400 hover:text-gray-700 transition cursor-pointer"
+                                        >
+                                            <FiX size={16} />
+                                        </button>
+                                    )}
+                                </div>
+                            </MobileHeaderSearch>
 
                             {/* ADD BUTTON */}
                             <button

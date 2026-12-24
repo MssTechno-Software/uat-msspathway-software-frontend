@@ -25,6 +25,7 @@ import SearchBox from "../container/SearchBox";
 import { getEmployeeId } from "../services/authSession";
 import { getApiErrorMessage } from "../utils/apiErrorHandler";
 import { Dropdown } from "./HRDashboardPage";
+import { InMobileHeader } from "../container/MobileHeader";
 
 const YEAR_OPTION_COUNT = 5;
 
@@ -413,19 +414,21 @@ const EmployeePayslips = () => {
                                 </button>
                             )}
 
-                            <button
-                                type="button"
-                                onClick={() => setShowNotifications((current) => !current)}
-                                className="group relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 shadow-[0_4px_16px_rgba(15,23,42,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-800"
-                                aria-label="Notifications"
-                            >
-                                <FiBell size={17} />
-                                {unreadNotifications > 0 && (
-                                    <span className="absolute -right-1.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-white bg-[#DC2626] px-1 text-[9px] font-bold leading-none text-white">
-                                        {unreadNotifications}
-                                    </span>
-                                )}
-                            </button>
+                            <InMobileHeader>
+                                <button
+                                    type="button"
+                                    onClick={() => setShowNotifications((current) => !current)}
+                                    className="group relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 shadow-[0_4px_16px_rgba(15,23,42,0.04)] max-md:border-0 max-md:bg-white/10 max-md:text-white transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-800"
+                                    aria-label="Notifications"
+                                >
+                                    <FiBell size={17} />
+                                    {unreadNotifications > 0 && (
+                                        <span className="absolute -right-1.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-white max-md:border-[#301E0F] bg-[#DC2626] px-1 text-[9px] font-bold leading-none text-white">
+                                            {unreadNotifications}
+                                        </span>
+                                    )}
+                                </button>
+                            </InMobileHeader>
                         </div>
 
                         {/* Notification Drawer */}
@@ -735,7 +738,7 @@ const EmployeePayslips = () => {
 
                 {/* Current Payslip */}
 
-                <section ref={currentSection} className="mt-8 scroll-mt-4">
+                <section ref={currentSection} className="mt-8 scroll-mt-4 max-md:scroll-mt-18">
                     <SectionHeading
                         eyebrow="Latest Statement"
                         title="Current Payslip"
@@ -910,7 +913,7 @@ const EmployeePayslips = () => {
                                         {/* Bottom Information Strip */}
 
                                         <div
-                                            className="mt-4 flex items-center justify-between"
+                                            className="mt-4 flex items-center justify-between max-sm:gap-3"
                                         >
 
                                             {/* Pay Period */}
@@ -932,7 +935,7 @@ const EmployeePayslips = () => {
 
                                             {/* Payroll State */}
                                             <div
-                                                className="flex items-center gap-2 rounded-full border border-[#E0E4E1] bg-white/70 px-3 py-2"
+                                                className="flex items-center gap-2 rounded-full border border-[#E0E4E1] bg-white/70 px-3 py-2 max-sm:shrink-0"
                                             >
 
                                                 <span
@@ -1152,7 +1155,7 @@ const EmployeePayslips = () => {
 
                 {/* Previous Payslips */}
 
-                <section ref={previousSection} className="mt-8 scroll-mt-4">
+                <section ref={previousSection} className="mt-8 scroll-mt-4 max-md:scroll-mt-18">
                     <SectionHeading
                         eyebrow="Salary History"
                         title="Previous Payslips"
@@ -1315,7 +1318,7 @@ const EmployeePayslips = () => {
                     onClick={() => setSelectedPayslip(null)}
                 >
                     <div
-                        className="max-h-[90vh] w-full max-w-2xl overflow-hidden rounded-[26px] border border-white/70 bg-white shadow-[0_30px_80px_rgba(0,0,0,0.20)]"
+                        className="max-h-[90vh] w-full max-w-2xl overflow-hidden max-sm:flex max-sm:max-h-[90dvh] max-sm:flex-col rounded-[26px] border border-white/70 bg-white shadow-[0_30px_80px_rgba(0,0,0,0.20)]"
                         onClick={(event) => event.stopPropagation()}
                     >
                         {/* Modal Header */}
@@ -1354,7 +1357,7 @@ const EmployeePayslips = () => {
                         {/* Modal Body */}
 
                         <div
-                            className="max-h-[calc(90vh-170px)] overflow-y-auto p-5 sm:p-7"
+                            className="max-h-[calc(90vh-170px)] overflow-y-auto p-5 max-sm:max-h-none max-sm:min-h-0 max-sm:flex-1 sm:p-7"
                         >
                             <div
                                 className="relative overflow-hidden rounded-[22px] bg-[#2F241C] p-6 text-white"

@@ -7,6 +7,7 @@ import { API_BASE_URL } from "../api/axios";
 import ApiErrorModal from "../container/ApiErrorModal";
 import { getApiErrorMessage } from "../utils/apiErrorHandler";
 import { getAccessToken } from "../services/authSession";
+import { MobileHeaderSearch } from "../container/MobileHeader";
 
 const API = axios.create({
     baseURL: API_BASE_URL,
@@ -520,30 +521,32 @@ function Applications() {
 
                     <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
                         {/* SEARCH */}
-                        <div className="flex items-center bg-gray-100 px-3 py-2 rounded-full shadow-sm">
-                            <div className="relative w-full sm:w-64">
-                                <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                                <input
-                                    placeholder="Search applications..."
-                                    value={search}
-                                    onChange={(e) => {
-                                        setSearch(e.target.value);
-                                        setPageMap({
-                                            ...pageMap,
-                                            [activeTab]: 1,
-                                        });
-                                    }}
-                                    className="pl-11 pr-10 rounded-full outline-none placeholder-gray-400"
-                                />
-                                {/*clear search*/}
-                                {search && (
-                                    <FiX
-                                        onClick={() => setSearch("")}
-                                        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer"
+                        <MobileHeaderSearch active={Boolean(search)}>
+                            <div className="flex items-center bg-gray-100 px-3 py-2 rounded-full shadow-sm">
+                                <div className="relative w-full sm:w-64">
+                                    <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                                    <input
+                                        placeholder="Search applications..."
+                                        value={search}
+                                        onChange={(e) => {
+                                            setSearch(e.target.value);
+                                            setPageMap({
+                                                ...pageMap,
+                                                [activeTab]: 1,
+                                            });
+                                        }}
+                                        className="pl-11 pr-10 rounded-full outline-none placeholder-gray-400"
                                     />
-                                )}
+                                    {/*clear search*/}
+                                    {search && (
+                                        <FiX
+                                            onClick={() => setSearch("")}
+                                            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer"
+                                        />
+                                    )}
+                                </div>
                             </div>
-                        </div>
+                        </MobileHeaderSearch>
 
                         <button
                             onClick={() => setShowModal(true)}

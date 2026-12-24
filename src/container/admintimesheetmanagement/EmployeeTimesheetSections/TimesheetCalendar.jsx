@@ -32,7 +32,7 @@ export default function TimesheetCalendar({
 
               {/* HEADER */}
 
-              <div className="mb-3 flex items-center justify-between">
+              <div className="mb-3 flex items-center justify-between max-sm:flex-col max-sm:items-stretch max-sm:gap-3">
 
                 <div>
                   <h2 className="text-xl font-semibold text-slate-900">
@@ -46,7 +46,7 @@ export default function TimesheetCalendar({
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 max-sm:*:first:mr-auto">
 
                   <button
                     type="button"
@@ -148,7 +148,7 @@ export default function TimesheetCalendar({
                       }}
                       type="button"
                       onClick={() => handleDayClick(day)}
-                      className={`relative flex min-h-[58px] cursor-pointer min-w-0 w-full flex-col items-center justify-between rounded-lg border p-1 text-center transition-all sm:min-h-[72px] sm:p-2 ${isFinalized
+                      className={`relative flex min-h-[58px] cursor-pointer min-w-0 w-full flex-col items-center justify-between rounded-lg border p-1 max-sm:px-0 text-center transition-all sm:min-h-[72px] sm:p-2 ${isFinalized
                           ? `${FINALIZED_DAY_CLASS} cursor-default`
                           : config.dayClass
                         } ${showTodayHighlight && !isFinalized

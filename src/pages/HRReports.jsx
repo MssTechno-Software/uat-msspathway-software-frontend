@@ -985,7 +985,7 @@ const HRReports = () => {
   const ReportHeader = ({ title, description, icon }) => (
     <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-5 mb-6">
       <div className="flex items-center gap-4">
-        <div className="w-12 h-12 rounded-2xl bg-[#016630]/10 text-[#016630] flex items-center justify-center">
+        <div className="w-12 h-12 max-lg:shrink-0 rounded-2xl bg-[#016630]/10 text-[#016630] flex items-center justify-center">
           {React.createElement(icon || FiFileText, { size: 22 })}
         </div>
 
@@ -1309,7 +1309,7 @@ const HRReports = () => {
     <div>
       <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-5 mb-6">
         <div className="flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-[#016630]/10 text-[#016630] flex items-center justify-center">
+          <div className="w-12 h-12 max-lg:shrink-0 rounded-2xl bg-[#016630]/10 text-[#016630] flex items-center justify-center">
             <FiBriefcase size={22} />
           </div>
 
@@ -1358,7 +1358,7 @@ const HRReports = () => {
     <div>
       <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-5 mb-6">
         <div className="flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-[#016630]/10 text-[#016630] flex items-center justify-center">
+          <div className="w-12 h-12 max-lg:shrink-0 rounded-2xl bg-[#016630]/10 text-[#016630] flex items-center justify-center">
             <FiShield size={22} />
           </div>
 
@@ -1434,7 +1434,7 @@ const HRReports = () => {
     <div>
       <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-5 mb-6">
         <div className="flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-[#016630]/10 text-[#016630] flex items-center justify-center">
+          <div className="w-12 h-12 max-lg:shrink-0 rounded-2xl bg-[#016630]/10 text-[#016630] flex items-center justify-center">
             <FiClipboard size={22} />
           </div>
 
@@ -1520,11 +1520,11 @@ const HRReports = () => {
 
   return (
     <div className="min-h-screen bg-[#F8F6F2]">
-      <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-xl border-b border-slate-200">
+      <header className="relative md:sticky top-0 z-30 bg-white/90 backdrop-blur-xl border-b border-slate-200">
         <div className="px-5 lg:px-8 py-5">
           <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-5">
             <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-2xl bg-[#016630]/10 text-[#016630] flex items-center justify-center">
+              <div className="w-12 h-12 max-lg:shrink-0 rounded-2xl bg-[#016630]/10 text-[#016630] flex items-center justify-center">
                 <FiLayers size={22} />
               </div>
 
@@ -1573,7 +1573,7 @@ const HRReports = () => {
               )}
 
               {activeSection === "Analytics" && (
-                <div className="flex items-center gap-2">
+                <div className="flex max-sm:flex-wrap items-center gap-2">
                   <span className="text-xs font-bold uppercase tracking-wide text-slate-500 whitespace-nowrap">
                     Reporting Month
                   </span>
@@ -1601,7 +1601,7 @@ const HRReports = () => {
 
       <main className="p-5 lg:p-8 max-w-[1700px] mx-auto">
         <div className="mb-7">
-          <div className="relative flex items-end border-b border-slate-200">
+          <div className="relative flex items-end border-b border-slate-200 max-lg:overflow-x-auto max-lg:overflow-y-hidden max-lg:[scrollbar-width:none]">
             {sections.map((section) => {
               const Icon = section.icon;
               const active = activeSection === section.label;

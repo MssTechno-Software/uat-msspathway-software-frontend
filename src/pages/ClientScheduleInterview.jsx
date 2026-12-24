@@ -19,6 +19,7 @@ import {
 } from "react-icons/fi";
 import { getApiErrorMessage } from "../utils/apiErrorHandler";
 import { getAccessToken } from "../services/authSession";
+import { MobileHeaderSearch } from "../container/MobileHeader";
 
 // Keep the backend interview type and its display label consistent.
 const IN_PERSON_INTERVIEW_TYPE = "in_person";
@@ -655,26 +656,28 @@ function ClientScheduleInterview() {
               </div>
             </div>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-              <div className="relative w-full sm:w-72">
-                <FiSearch size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
-                <input
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Search company, role, assigned by"
-                  aria-label="Search interviews"
-                  className={`h-11 w-full rounded-lg border border-gray-300 bg-white pl-10 pr-9 text-sm outline-none ${T.focus}`}
-                />
-                {search && (
-                  <button
-                    type="button"
-                    onClick={() => setSearch("")}
-                    aria-label="Clear search"
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700"
-                  >
-                    <FiX size={15} />
-                  </button>
-                )}
-              </div>
+              <MobileHeaderSearch active={Boolean(search)}>
+                <div className="relative w-full sm:w-72">
+                  <FiSearch size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                  <input
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    placeholder="Search company, role, assigned by"
+                    aria-label="Search interviews"
+                    className={`h-11 w-full rounded-lg border border-gray-300 bg-white pl-10 pr-9 text-sm outline-none ${T.focus}`}
+                  />
+                  {search && (
+                    <button
+                      type="button"
+                      onClick={() => setSearch("")}
+                      aria-label="Clear search"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700"
+                    >
+                      <FiX size={15} />
+                    </button>
+                  )}
+                </div>
+              </MobileHeaderSearch>
               <button
                 onClick={() => setShowForm(true)}
                 className={`inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-lg px-5 text-sm font-semibold shadow-sm ${T.primary}`}
@@ -819,7 +822,7 @@ function ClientScheduleInterview() {
                     </tbody>
                   </table>
                 </div>
-                <div className="grid gap-3 p-4 md:hidden">
+                <div className="grid grid-cols-1 gap-3 p-4 md:hidden">
                   {visible.map((item) => {
                     const heading = displayTitle(item) || TYPE_TITLE[formatOf(item)];
                     const sub =
@@ -834,10 +837,10 @@ function ClientScheduleInterview() {
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
-                            <p className={`truncate text-[13px] font-bold uppercase tracking-wide ${style.title}`}>
+                            <p className={`line-clamp-2 text-[13px] font-bold uppercase tracking-wide ${style.title}`}>
                               {heading}
                             </p>
-                            <p className="mt-1 truncate text-sm text-gray-600">{sub}</p>
+                            <p className="mt-1 line-clamp-2 text-sm text-gray-600">{sub}</p>
                           </div>
                           <StatusBadge status={item.status} />
                         </div>

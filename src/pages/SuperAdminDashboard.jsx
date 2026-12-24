@@ -32,8 +32,14 @@ function SuperAdminDashboard() {
 
                     {/* HR DASHBOARD ROUTES */}
                     <Route
-                        path="hr-dashboard/dashboard"
+                        path="hr-dashboard"
                         element={<HRDashboardPage />}
+                    />
+
+                    {/* Old URL, kept so saved links still open the dashboard */}
+                    <Route
+                        path="hr-dashboard/dashboard"
+                        element={<Navigate to="/super-admin-dashboard/hr-dashboard" replace />}
                     />
 
                     <Route

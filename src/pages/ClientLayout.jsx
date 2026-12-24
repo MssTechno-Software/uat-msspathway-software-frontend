@@ -19,10 +19,23 @@ import {
 
 import { useState, useEffect } from "react";
 import { getUserRole } from "../services/authSession";
+import MobileHeader from "../container/MobileHeader";
 
 function ClientLayout() {
   const { client_id } = useParams();
   const [openSidebar, setOpenSidebar] = useState(false);
+  // Phone menu, opened from the top header.
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  // On the narrow tablet sidebar only the icons are visible.
+  const labelClass = openSidebar ? "" : "md:sr-only";
+
+  // Phone and tablet: the menu covers the page, so it closes after use.
+  const closeMenu = () => {
+    setMobileOpen(false);
+
+    if (window.innerWidth < 1024) setOpenSidebar(false);
+  };
   const navigate = useNavigate();
   const location = useLocation();
   const role = getUserRole();
@@ -52,19 +65,52 @@ function ClientLayout() {
 
   return (
     <div className="flex h-screen overflow-hidden">
-      {/* SIDEBAR */}
+      <MobileHeader
+        start={
+          <button
+            type="button"
+            onClick={handleBack}
+            className="flex h-11 w-9 shrink-0 items-center justify-center cursor-pointer"
+            aria-label="Back to clients"
+          >
+            <FiArrowLeft size={20} />
+          </button>
+        }
+        title={clientName || "Client"}
+        subtitle="Client Dashboard"
+        open={mobileOpen}
+        onToggle={() => setMobileOpen(!mobileOpen)}
+      />
+
+      {/* BACKDROP: phone menu, or open sidebar on a tablet */}
+      {(mobileOpen || openSidebar) && (
+        <div
+          onClick={closeMenu}
+          className={`
+            fixed inset-0 z-35 bg-black/40 lg:hidden
+            ${mobileOpen ? "" : "max-md:hidden"}
+            ${openSidebar ? "" : "md:hidden"}
+          `}
+        />
+      )}
+
+      {/* SIDEBAR: menu under the header on phones */}
       <div
         className={`
           fixed
-          top-0
-          left-0
-          h-screen
           z-40
           bg-[#301E0F]
           text-white
           flex flex-col justify-between
           transition-all duration-300
-          ${openSidebar ? "w-64" : "w-20"}
+          max-md:inset-x-0 max-md:top-14 max-md:max-h-[calc(100dvh-3.5rem)]
+          max-md:overflow-y-auto max-md:rounded-b-2xl max-md:shadow-xl
+          md:top-0 md:left-0 md:h-screen
+          ${mobileOpen
+              ? "max-md:animate-card-in"
+              : "max-md:hidden"
+          }
+          ${openSidebar ? "md:w-64" : "md:w-20"}
         `}
       >
         {/* TOGGLE BUTTON */}
@@ -82,6 +128,7 @@ function ClientLayout() {
             p-2
             z-50
             cursor-pointer
+            max-md:hidden
           "
           aria-label={openSidebar ? "Collapse sidebar" : "Expand sidebar"}
         >
@@ -94,7 +141,7 @@ function ClientLayout() {
 
         <div>
           {/* HEADER */}
-          <div className="px-4 py-6 border-b border-white/10">
+          <div className="px-4 py-6 border-b border-white/10 max-md:hidden">
             <div className="flex items-center gap-3">
               {/* BACK BUTTON */}
               <button
@@ -122,7 +169,7 @@ function ClientLayout() {
           </div>
 
           {/* MENU */}
-          <div className="mt-4 space-y-1">
+          <div onClick={closeMenu} className="mt-4 space-y-1 max-md:mb-4">
             {/* CLIENT PROFILE */}
             <div
               onClick={() => navigate(`/clients/${client_id}`)}
@@ -139,7 +186,7 @@ function ClientLayout() {
               `}
             >
               <FiUser size={20} />
-              {openSidebar && <span>Client Profile</span>}
+              <span className={labelClass}>Client Profile</span>
             </div>
 
             {/* APPLICATIONS */}
@@ -158,7 +205,7 @@ function ClientLayout() {
               `}
             >
               <FiFileText size={20} />
-              {openSidebar && <span>Applications</span>}
+              <span className={labelClass}>Applications</span>
             </div>
 
             {/* CREDENTIALS */}
@@ -177,7 +224,7 @@ function ClientLayout() {
               `}
             >
               <FiKey size={20} />
-              {openSidebar && <span>Credentials</span>}
+              <span className={labelClass}>Credentials</span>
             </div>
 
             {/* REPORTS */}
@@ -196,7 +243,7 @@ function ClientLayout() {
               `}
             >
               <FiBarChart2 size={20} />
-              {openSidebar && <span>Reports</span>}
+              <span className={labelClass}>Reports</span>
             </div>
 
             {/* SCHEDULE INTERVIEW */}
@@ -215,7 +262,7 @@ function ClientLayout() {
               `}
             >
               <FiCalendar size={20} />
-              {openSidebar && <span>Schedule Interview</span>}
+              <span className={labelClass}>Schedule Interview</span>
             </div>
 
             {/* OVERVIEW */}
@@ -234,7 +281,7 @@ function ClientLayout() {
               `}
             >
               <FiGrid size={20} />
-              {openSidebar && <span>Overview</span>}
+              <span className={labelClass}>Overview</span>
             </div>
           </div>
         </div>
@@ -244,12 +291,13 @@ function ClientLayout() {
       <div
         className={`
           flex-1
-          h-screen
+          min-w-0
           overflow-y-auto
-          p-6
+          p-3 md:p-6
           transition-all duration-300
-          w-[calc(100%-16rem)]
-          ${openSidebar ? "ml-64" : "ml-20 w-[calc(100%-5rem)]"}
+          max-md:mt-14 max-md:h-[calc(100dvh-3.5rem)]
+          md:h-screen md:ml-20
+          ${openSidebar ? "lg:ml-64" : ""}
         `}
       >
         <Outlet />

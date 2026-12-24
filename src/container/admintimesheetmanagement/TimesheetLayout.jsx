@@ -31,7 +31,7 @@ function TimesheetLayout() {
     <div className="w-full h-full">
 
       {/* HEADER + VIEW SWITCH */}
-      <div className="px-10 pt-6">
+      <div className="px-3 sm:px-10 pt-6">
 
         <h1 className="text-3xl font-bold text-[#002B5B]">
           Timesheet Management

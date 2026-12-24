@@ -19,6 +19,7 @@ import api from "../api/axios";
 import ApiErrorModal from "../container/ApiErrorModal";
 import { getApiErrorMessage } from "../utils/apiErrorHandler";
 import SearchBox from "../container/SearchBox";
+import { getUserRole } from "../services/authSession";
 
 const PAGE_SIZE = 5;
 const FETCH_PAGE_SIZE = 100;
@@ -288,6 +289,11 @@ export const Dropdown = ({
 
 const HRDashboard = () => {
   const navigate = useNavigate();
+  // Super admin opens the HR pages inside their own dashboard.
+  const hrBasePath =
+    getUserRole() === "super admin"
+      ? "/super-admin-dashboard/hr-dashboard"
+      : "/hr-dashboard";
   const [drawer, setDrawer] = useState(null);
   const [search, setSearch] = useState("");
   // Set only when the search box is submitted, so typing sends no request.
@@ -506,7 +512,7 @@ const HRDashboard = () => {
      ======================================================= */
   const openEmployeePayroll = (employee) => {
     navigate(
-      `/hr-dashboard/payroll?employee=${encodeURIComponent(employee.code)}&month=${selectedMonth}`
+      `${hrBasePath}/payroll?employee=${encodeURIComponent(employee.code)}&month=${selectedMonth}`
     );
   };
 
@@ -645,12 +651,12 @@ const HRDashboard = () => {
                 setAppliedSearch(text);
                 setPage(1);
               }}
-              className="w-[210px]"
+              className="w-full sm:w-[210px]"
             />
 
             {/* MONTH DROPDOWN */}
 
-            <div className="relative">
+            <div className="relative max-sm:w-full">
               <Dropdown
                 label="Month"
                 icon={<FiCalendar size={15} className="text-[#35733C]" />}
@@ -816,7 +822,7 @@ const HRDashboard = () => {
                     <FiCheckCircle size={18} strokeWidth={2} />
                   </div>
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 max-sm:flex-wrap">
                       <h2 className="text-[17px] font-semibold tracking-[-0.01em] text-[#17251B]">Finalization Activity</h2>
                       <span className="rounded-full bg-[#F1F5F0] px-2 py-0.5 text-[12px] font-semibold text-[#465149]">{currentMonth.label}</span>
                     </div>
@@ -824,7 +830,7 @@ const HRDashboard = () => {
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2 max-sm:grid max-sm:grid-cols-2 max-sm:*:first:col-span-2">
                   <Dropdown
                     label="Filter by status"
                     value={statusFilter}
@@ -835,7 +841,7 @@ const HRDashboard = () => {
                     }}
                     className="h-[43px] min-w-[160px] rounded-[11px] border-[#D9E3D7] text-xs"
                   />
-                  <div className="flex h-[43px] min-w-[160px] items-center justify-between gap-2 rounded-[11px] border border-[#D9E3D7] bg-[#FAFCFA] px-3.5">
+                  <div className="flex h-[43px] min-w-0 sm:min-w-[160px] items-center justify-between gap-2 rounded-[11px] border border-[#D9E3D7] bg-[#FAFCFA] px-3.5">
                     <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#465149]">Finalized</p>
                     <p className="whitespace-nowrap text-[13px] font-semibold text-[#285C32]">
                       {activity?.finalized ?? placeholder}
@@ -845,7 +851,7 @@ const HRDashboard = () => {
                   <button
                     type="button"
                     onClick={() => openDrawer("finalized")}
-                    className="group flex h-[43px] min-w-[160px] items-center justify-between gap-2 rounded-[11px] border border-[#D9E3D7] bg-white px-3.5 text-[12px] font-semibold text-[#35733C] transition-all duration-200 hover:border-[#BFD2BB] hover:bg-[#F8FBF7] active:scale-[0.98]"
+                    className="group flex h-[43px] min-w-0 sm:min-w-[160px] items-center justify-between gap-2 rounded-[11px] border border-[#D9E3D7] bg-white px-3.5 text-[12px] font-semibold text-[#35733C] transition-all duration-200 hover:border-[#BFD2BB] hover:bg-[#F8FBF7] active:scale-[0.98]"
                   >
                     View all
                     <FiChevronRight size={13} className="transition-transform duration-200 group-hover:translate-x-0.5" />
@@ -858,9 +864,9 @@ const HRDashboard = () => {
               {/* DESKTOP TABLE */}
               <div
                 aria-busy={loading}
-                className="overflow-hidden rounded-[16px] border border-[#DEE5DE] bg-white"
+                className="overflow-hidden sm:max-xl:overflow-x-auto rounded-[16px] border border-[#DEE5DE] bg-white"
               >
-                <div className="hidden grid-cols-[minmax(270px,1fr)_120px_135px_150px_42px] items-center border-b border-[#E7ECE7] bg-[#F8FAF8] px-5 py-3.5 sm:grid">
+                <div className="hidden sm:max-xl:min-w-[760px] grid-cols-[minmax(270px,1fr)_120px_135px_150px_42px] items-center border-b border-[#E7ECE7] bg-[#F8FAF8] px-5 py-3.5 sm:grid">
                   <span className="text-[12px] font-semibold uppercase tracking-[0.13em] text-[#465149]">
                     Employee
                   </span>
@@ -881,7 +887,7 @@ const HRDashboard = () => {
                     key={employee.id}
                     type="button"
                     onClick={() => openEmployeePayroll(employee)}
-                    className={`group relative grid w-full grid-cols-1 items-center gap-4 px-4 py-4 text-left transition-colors duration-200 hover:bg-[#FBFCFB] sm:grid-cols-[minmax(270px,1fr)_120px_135px_150px_42px] sm:gap-0 sm:px-5 ${index !== employees.length - 1
+                    className={`group relative grid w-full sm:max-xl:min-w-[760px] grid-cols-1 items-center gap-4 px-4 py-4 text-left transition-colors duration-200 hover:bg-[#FBFCFB] sm:grid-cols-[minmax(270px,1fr)_120px_135px_150px_42px] sm:gap-0 sm:px-5 ${index !== employees.length - 1
                         ? "border-b border-[#EDF0ED]"
                         : ""
                       }`}
@@ -889,7 +895,7 @@ const HRDashboard = () => {
                     <span className="absolute left-0 top-0 h-full w-[3px] bg-[#4D8B4F] opacity-0 transition-opacity duration-200 group-hover:opacity-100" />
 
                     {/* EMPLOYEE */}
-                    <div className="flex min-w-0 items-center gap-3.5">
+                    <div className="flex min-w-0 items-center gap-3.5 max-sm:pr-10">
                       <div className="relative shrink-0">
                         <div className="flex h-11 w-11 items-center justify-center rounded-full border border-[#DCE8DA] bg-[#F1F6F0] text-[14px] font-semibold text-[#35733C]">
                           {employee.initial}
@@ -951,7 +957,7 @@ const HRDashboard = () => {
                     </div>
 
                     {/* ACTION */}
-                    <div className="absolute right-4 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg border border-[#E1E7E1] bg-white text-[#465149] transition-all duration-200 group-hover:border-[#C8D9C5] group-hover:bg-[#F1F7EF] group-hover:text-[#35733C] sm:static sm:translate-y-0">
+                    <div className="absolute right-4 top-[22px] flex h-8 w-8 items-center justify-center rounded-lg border border-[#E1E7E1] bg-white text-[#465149] transition-all duration-200 group-hover:border-[#C8D9C5] group-hover:bg-[#F1F7EF] group-hover:text-[#35733C] sm:static">
                       <FiChevronRight
                         size={14}
                         className="transition-transform duration-200 group-hover:translate-x-0.5"
@@ -959,8 +965,8 @@ const HRDashboard = () => {
                     </div>
 
                     {/* MOBILE MONTHLY SUMMARY */}
-                    <div className="ml-[58px] grid grid-cols-3 gap-2 pr-9 sm:hidden">
-                      <div className="rounded-lg border border-[#E8ECE8] bg-[#F8FAF8] px-2.5 py-2">
+                    <div className="grid grid-cols-[1fr_1fr_1.4fr] gap-1.5 sm:hidden">
+                      <div className="rounded-lg border border-[#E8ECE8] bg-[#F8FAF8] px-2 py-2">
                         <p className="text-[10px] font-medium uppercase tracking-[0.08em] text-[#465149]">
                           Days
                         </p>
@@ -969,7 +975,7 @@ const HRDashboard = () => {
                         </p>
                       </div>
 
-                      <div className="rounded-lg border border-[#E8ECE8] bg-[#F8FAF8] px-2.5 py-2">
+                      <div className="rounded-lg border border-[#E8ECE8] bg-[#F8FAF8] px-2 py-2">
                         <p className="text-[10px] font-medium uppercase tracking-[0.08em] text-[#465149]">
                           Hours
                         </p>
@@ -978,7 +984,7 @@ const HRDashboard = () => {
                         </p>
                       </div>
 
-                      <div className="rounded-lg border border-[#E8ECE8] bg-[#F8FAF8] px-2.5 py-2">
+                      <div className="rounded-lg border border-[#E8ECE8] bg-[#F8FAF8] px-2 py-2">
                         <p className="text-[10px] font-medium uppercase tracking-[0.08em] text-[#465149]">
                           Finalized
                         </p>
@@ -1076,7 +1082,7 @@ const HRDashboard = () => {
 
             <div className="flex items-center justify-between border-b border-[#E5EAE5] bg-[#F7F9F6] px-5 py-4">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#F5E9E3] text-[#6B2D1A]">
+                <div className="flex h-8 w-8 max-sm:shrink-0 items-center justify-center rounded-lg bg-[#F5E9E3] text-[#6B2D1A]">
                   <FiCalendar size={15} />
                 </div>
                 <div>
@@ -1092,7 +1098,7 @@ const HRDashboard = () => {
               <button
                 type="button"
                 onClick={() => openDrawer("holidays")}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E7D7CF] bg-white px-3 py-1.5 text-[12px] font-bold text-[#6B2D1A] shadow-sm transition-all hover:border-[#D7BFAF] hover:bg-[#FFF9F5]"
+                className="inline-flex items-center gap-1.5 max-sm:shrink-0 rounded-lg border border-[#E7D7CF] bg-white px-3 py-1.5 text-[12px] font-bold text-[#6B2D1A] shadow-sm transition-all hover:border-[#D7BFAF] hover:bg-[#FFF9F5]"
               >
                 View calendar
                 <FiChevronRight size={12} />
@@ -1151,7 +1157,7 @@ const HRDashboard = () => {
                 title="Leave Management"
                 description="Manage leave, balances and history"
                 type="green"
-                onClick={() => navigate("/hr-dashboard/leave-management")}
+                onClick={() => navigate(`${hrBasePath}/leave-management`)}
               />
             </div>
           </section>
@@ -1239,7 +1245,7 @@ const EmployeeRowsSkeleton = () =>
   Array.from({ length: PAGE_SIZE }, (_, index) => (
     <div
       key={index}
-      className="grid grid-cols-1 items-center border-b border-[#EDF0ED] px-4 py-4 last:border-b-0 sm:grid-cols-[minmax(270px,1fr)_120px_135px_150px_42px] sm:px-5"
+      className="grid sm:max-xl:min-w-[760px] grid-cols-1 items-center border-b border-[#EDF0ED] px-4 py-4 last:border-b-0 sm:grid-cols-[minmax(270px,1fr)_120px_135px_150px_42px] sm:px-5"
     >
       <div className="flex items-center gap-3.5">
         <Skeleton className="h-11 w-11 shrink-0 rounded-full" />

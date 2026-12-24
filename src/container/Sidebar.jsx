@@ -23,13 +23,17 @@ import {
 import { useState } from "react";
 import api from "../api/axios";
 import { clearAuthSession, getAccessToken, getEmployeeId, getUserRole } from "../services/authSession";
+import MobileHeader from "./MobileHeader";
 
 // Each dashboard has its own sidebar, so the open state is kept for the tab.
 const SIDEBAR_KEY = "msspathway.sidebarOpen";
 
+// Tailwind's lg breakpoint. Below it the open sidebar covers the page.
+const isLaptop = () => window.innerWidth >= 1024;
+
 const getSavedOpen = () => {
     try {
-        return sessionStorage.getItem(SIDEBAR_KEY) === "true";
+        return isLaptop() && sessionStorage.getItem(SIDEBAR_KEY) === "true";
     } catch {
         return false;
     }
@@ -42,6 +46,11 @@ function Sidebar({ children }) {
     const employee_id = getEmployeeId();
 
     const [openSidebar, setOpenSidebar] = useState(getSavedOpen);
+    // Phone menu, opened from the top header.
+    const [mobileOpen, setMobileOpen] = useState(false);
+
+    // On the narrow tablet sidebar only the icons are visible.
+    const labelClass = openSidebar ? "" : "md:sr-only";
 
     const toggleSidebar = () => {
         const nextOpen = !openSidebar;
@@ -53,6 +62,13 @@ function Sidebar({ children }) {
         } catch {
             // The sidebar still works without saved state.
         }
+    };
+
+    // Phone and tablet: the menu covers the page, so it closes after use.
+    const closeMenu = () => {
+        setMobileOpen(false);
+
+        if (!isLaptop()) setOpenSidebar(false);
     };
 
     const handleLogout = async () => {
@@ -72,14 +88,27 @@ function Sidebar({ children }) {
         }
     };
 
+    const dashboardTitle =
+        role === "employee"
+            ? "Employee Dashboard"
+            : role === "admin"
+                ? "Admin Dashboard"
+                : role === "super admin"
+                    ? "Super Admin Dashboard"
+                    : role === "hr"
+                        ? "HR Dashboard"
+                        : "Dashboard";
+
     // HR sees this tab right after My Profile; super admin sees it with the other HR tabs.
     const hrDashboardLink = (
         <NavLink
             to={
                 role === "super admin"
-                    ? "/super-admin-dashboard/hr-dashboard/dashboard"
-                    : "/hr-dashboard/dashboard"
+                    ? "/super-admin-dashboard/hr-dashboard"
+                    : "/hr-dashboard"
             }
+            // Highlight only on the dashboard itself, not on the pages under it.
+            end
             className={({ isActive }) => `
                 flex items-center gap-3
                 px-4 py-3 rounded-xl
@@ -92,22 +121,60 @@ function Sidebar({ children }) {
         >
             <FiGrid size={20} />
 
-            {openSidebar && (
-                <span>HR Dashboard</span>
-            )}
+            <span className={labelClass}>HR Dashboard</span>
         </NavLink>
     );
 
     return (
-        <div className="flex min-h-screen">
+        // The [&+div] rules make room for the phone header on pages that render
+        // their content next to the sidebar instead of inside it.
+        <div
+            className="
+                flex min-h-screen
+                max-md:[&+div]:pt-17
+                max-lg:[&+div]:min-w-0
+            "
+        >
+            <MobileHeader
+                start={
+                    <img
+                        src="/title_mss_logo.png"
+                        alt="logo"
+                        className="h-9 w-9 shrink-0 object-contain"
+                    />
+                }
+                title="MSS Techno"
+                subtitle={dashboardTitle}
+                open={mobileOpen}
+                onToggle={() => setMobileOpen(!mobileOpen)}
+            />
 
-            {/* SIDEBAR */}
+            {/* BACKDROP: phone menu, or open sidebar on a tablet */}
+            {(mobileOpen || openSidebar) && (
+                <div
+                    onClick={closeMenu}
+                    className={`
+                        fixed inset-0 z-35 bg-black/40 lg:hidden
+                        ${mobileOpen ? "" : "max-md:hidden"}
+                        ${openSidebar ? "" : "md:hidden"}
+                    `}
+                />
+            )}
+
+            {/* SIDEBAR: menu under the header on phones */}
             <div
                 className={`
-                    fixed top-0 left-0 h-screen z-40
+                    fixed z-40
                     bg-[#301E0F] text-white
                     transition-all duration-300
-                    ${openSidebar ? "w-64" : "w-20"}
+                    max-md:inset-x-0 max-md:top-14 max-md:max-h-[calc(100dvh-3.5rem)]
+                    max-md:overflow-y-auto max-md:rounded-b-2xl max-md:shadow-xl
+                    md:top-0 md:left-0 md:h-screen
+                    ${mobileOpen
+                        ? "max-md:animate-card-in"
+                        : "max-md:hidden"
+                    }
+                    ${openSidebar ? "md:w-64" : "md:w-20"}
                 `}
             >
 
@@ -126,6 +193,7 @@ function Sidebar({ children }) {
                         p-2
                         z-50
                         cursor-pointer
+                        max-md:hidden
                     "
                 >
                     {openSidebar ? (
@@ -154,7 +222,7 @@ function Sidebar({ children }) {
                         </button> */}
 
                     <div
-                        className={`flex items-center ${openSidebar ? "gap-3" : "justify-center"
+                        className={`flex items-center max-md:hidden ${openSidebar ? "gap-3" : "justify-center"
                             } mb-10 border-b border-white/10 pb-6`}
                     >
                         <img
@@ -170,22 +238,17 @@ function Sidebar({ children }) {
                                 </h2>
 
                                 <p className="text-sm text-gray-300">
-                                    {role === "employee"
-                                        ? "Employee Dashboard"
-                                        : role === "admin"
-                                            ? "Admin Dashboard"
-                                            : role === "super admin"
-                                                ? "Super Admin Dashboard"
-                                                : role === "hr"
-                                                    ? "HR Dashboard"
-                                                    : "Dashboard"}
+                                    {dashboardTitle}
                                 </p>
                             </div>
                         )}
                     </div>
 
                     {/* MENU */}
-                    <nav className="space-y-2 flex-1">
+                    <nav
+                        onClick={closeMenu}
+                        className="space-y-2 flex-1 md:min-h-0 md:overflow-y-auto md:[scrollbar-width:none]"
+                    >
 
                         {/* MY PROFILE */}
                         {role !== "super admin" && (
@@ -209,9 +272,7 @@ function Sidebar({ children }) {
                             >
                                 <FiUser size={20} />
 
-                                {openSidebar && (
-                                    <span>My Profile</span>
-                                )}
+                                <span className={labelClass}>My Profile</span>
                             </NavLink>
                         )}
 
@@ -240,9 +301,7 @@ function Sidebar({ children }) {
                             >
                                 <FiUsers size={20} />
 
-                                {openSidebar && (
-                                    <span>Clients</span>
-                                )}
+                                <span className={labelClass}>Clients</span>
                             </NavLink>
                         )}
 
@@ -268,9 +327,7 @@ function Sidebar({ children }) {
                             >
                                 <FiBriefcase size={20} />
 
-                                {openSidebar && (
-                                    <span>Job Openings</span>
-                                )}
+                                <span className={labelClass}>Job Openings</span>
                             </NavLink>
                         )}
 
@@ -296,9 +353,7 @@ function Sidebar({ children }) {
                             >
                                 <FiCheckSquare size={20} />
 
-                                {openSidebar && (
-                                    <span>Work Approval</span>
-                                )}
+                                <span className={labelClass}>Work Approval</span>
                             </NavLink>
                         )}
                         {/* TIMESHEET */}
@@ -322,9 +377,7 @@ function Sidebar({ children }) {
                         >
                             <FiClock size={20} />
 
-                            {openSidebar && (
-                                <span>Timesheet</span>
-                            )}
+                            <span className={labelClass}>Timesheet</span>
                         </NavLink>
 
                         {/* PAYSLIPS */}
@@ -349,9 +402,7 @@ function Sidebar({ children }) {
                             >
                                 < FaRupeeSign size={20} />
 
-                                {openSidebar && (
-                                    <span>Payslips</span>
-                                )}
+                                <span className={labelClass}>Payslips</span>
                             </NavLink>
                         )}
 
@@ -373,9 +424,7 @@ function Sidebar({ children }) {
                             >
                                 <FaUserTie size={20} />
 
-                                {openSidebar && (
-                                    <span>Employee</span>
-                                )}
+                                <span className={labelClass}>Employee</span>
                             </NavLink>
                         )}
 
@@ -402,9 +451,7 @@ function Sidebar({ children }) {
                             >
                                 <FiCalendar size={20} />
 
-                                {openSidebar && (
-                                    <span>Leave Management</span>
-                                )}
+                                <span className={labelClass}>Leave Management</span>
                             </NavLink>
                         )}
 
@@ -428,9 +475,7 @@ function Sidebar({ children }) {
                             >
                                 <FiDollarSign size={20} />
 
-                                {openSidebar && (
-                                    <span>Payroll</span>
-                                )}
+                                <span className={labelClass}>Payroll</span>
                             </NavLink>
                         )}
 
@@ -454,9 +499,7 @@ function Sidebar({ children }) {
                             >
                                 <FiBarChart2 size={20} />
 
-                                {openSidebar && (
-                                    <span>Reports</span>
-                                )}
+                                <span className={labelClass}>Reports</span>
                             </NavLink>
                         )}
                     </nav>
@@ -476,9 +519,7 @@ function Sidebar({ children }) {
                     >
                         <FiLogOut size={20} />
 
-                        {openSidebar && (
-                            <span>Logout</span>
-                        )}
+                        <span className={labelClass}>Logout</span>
                     </button>
 
                     <p className="text-center text-sm text-gray-300 mt-4 mb-4">
@@ -491,9 +532,11 @@ function Sidebar({ children }) {
             {/* PAGE CONTENT */}
             <div
                 className={`
-                    flex-1 h-screen overflow-y-auto
+                    flex-1 min-w-0
                     transition-all duration-300
-                    ${openSidebar ? "ml-64" : "ml-20"}
+                    max-md:pt-14
+                    md:h-screen md:overflow-y-auto md:ml-20
+                    ${openSidebar ? "lg:ml-64" : ""}
                 `}
             >
                 {children}
