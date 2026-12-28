@@ -353,6 +353,37 @@ const PayslipPDF = ({
       },
     };
 
+    // ============================================================
+    // WATERMARK
+    // ============================================================
+    // The full logo, drawn over the content because the tables have solid
+    // backgrounds that would hide it.
+    const drawWatermark = () => {
+      if (!logoData) return;
+
+      const logoSize = pageWidth - margin * 2;
+
+      doc.saveGraphicsState();
+      doc.setGState(new doc.GState({ opacity: 0.12 }));
+
+      try {
+        doc.addImage(
+          logoData,
+          "PNG",
+          (pageWidth - logoSize) / 2,
+          (pageHeight - logoSize) / 2,
+          logoSize,
+          logoSize,
+          undefined,
+          "FAST"
+        );
+      } catch {
+        // Continue without the watermark if the logo cannot be rendered.
+      }
+
+      doc.restoreGraphicsState();
+    };
+
     drawPage();
 
     // ============================================================
@@ -882,6 +913,8 @@ const PayslipPDF = ({
 
     for (let pageNumber = 1; pageNumber <= pageCount; pageNumber += 1) {
       doc.setPage(pageNumber);
+
+      drawWatermark();
 
       doc.setDrawColor(...LIGHT_BORDER);
       doc.setLineWidth(0.2);
