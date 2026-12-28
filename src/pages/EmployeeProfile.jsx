@@ -156,6 +156,12 @@ function EmployeeProfile() {
         }
       );
 
+      // 204 means no photo has been uploaded, so show the initials without an error.
+      if (res.status === 204) {
+        setProfileUrl(null);
+        return;
+      }
+
       if (!res.data || res.data.size === 0) {
         throw new Error("Profile photo is unavailable.");
       }

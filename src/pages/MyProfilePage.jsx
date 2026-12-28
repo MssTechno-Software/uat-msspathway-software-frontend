@@ -165,6 +165,13 @@ function MyProfilePage() {
           },
         }
       );
+
+      // 204 means no photo has been uploaded, so show the initials without an error.
+      if (res.status === 204) {
+        setProfileUrl(null);
+        return;
+      }
+
       const url = URL.createObjectURL(res.data);
       setProfileUrl(url);
       setProfilePhotoError("");

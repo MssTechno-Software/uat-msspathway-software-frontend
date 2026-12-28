@@ -199,6 +199,13 @@ function ClientProfile() {
           responseType: "blob",
         }
       );
+
+      // 204 means no photo has been uploaded, so show the initials without an error.
+      if (res.status === 204) {
+        setProfileUrl("");
+        return;
+      }
+
       setProfileUrl(URL.createObjectURL(res.data));
     } catch (err) {
       const message = getClientRequestErrorMessage(
