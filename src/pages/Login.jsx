@@ -7,6 +7,7 @@ import { getApiErrorMessage } from "../utils/apiErrorHandler";
 import {
   clearAuthSession,
   createAuthSession,
+  normalizeRole,
 } from "../services/authSession";
 
 
@@ -124,10 +125,7 @@ function Login() {
         response.data.user?.role ||
         response.data.data?.role;
 
-      const formattedRole =
-        typeof role === "string"
-          ? role.toLowerCase().trim()
-          : "";
+      const formattedRole = normalizeRole(role);
 
       // Validate the login response before creating a session.
       if (!accessToken || !formattedRole) {
@@ -170,6 +168,8 @@ function Login() {
           navigate("/employee-dashboard");
         } else if (formattedRole === "hr") {
           navigate("/hr-dashboard");
+        } else if (formattedRole === "business development executive") {
+          navigate("/bde-dashboard");
         } else {
           navigate("/dashboard");
         }

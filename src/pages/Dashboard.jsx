@@ -1,7 +1,6 @@
 import { Routes, Route, Navigate } from "react-router-dom";
 import Sidebar from "../container/Sidebar";
 import Clients from "./Clients";
-import JobOpening from "./JobOpening";
 import WorkApproval from "./WorkApproval";
 import Timesheet from "./Timesheet";
 import AddClient from "./AddClient";
@@ -18,6 +17,10 @@ function Dashboard() {
     if (role === "employee") {
         return <Navigate to="/employee-dashboard" />;
     }
+    // Block business development executive users
+    if (role === "business development executive") {
+        return <Navigate to="/bde-dashboard" />;
+    }
 
     return (
         <div className="flex min-h-screen">
@@ -30,7 +33,6 @@ function Dashboard() {
                 <Routes>
                     <Route path="/" element={<Navigate to="clients" />} />
                     <Route path="clients" element={<Clients />} />
-                    <Route path="jobopenings" element={<JobOpening />} />
                     <Route path="work-approval" element={<WorkApproval />} />
                     <Route  path="work-approval/timesheet/employee/:employee_code" element={<EmployeeTimesheetDetails />}/>
                     <Route path="timesheet" element={<Timesheet />} />

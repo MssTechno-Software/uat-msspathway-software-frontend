@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 
 import {
     Search,
@@ -14,34 +15,105 @@ import {
     AlertCircle,
     RotateCcw,
 } from "lucide-react";
+import api from "../api/axios";
 import ApiErrorModal from "../container/ApiErrorModal";
 import { getApiErrorMessage } from "../utils/apiErrorHandler";
 import { MobileHeaderSearch } from "../container/MobileHeader";
 
-const dispatchSessionExpiredIfNeeded = (error) => {
-    if (error?.response?.status !== 401 && error?.status !== 401) {
-        return false;
+const PAGE_SIZE = 9;
+// The largest page the API allows, used while filtering by date.
+const MAX_PAGE_SIZE = 200;
+const COUNTRY = "India";
+
+const EMPTY_RESULTS = {
+    jobs: [],
+    walkins: [],
+    totalJobs: 0,
+    totalWalkins: 0,
+};
+
+// One page of openings that match the client's technology and role.
+const getClientOpenings = async (clientId, page, pageSize, search) => {
+    const { data } = await api.get(
+        `/clients/${encodeURIComponent(clientId)}/openings`,
+        {
+            params: {
+                page,
+                page_size: pageSize,
+                country: COUNTRY,
+                // Axios leaves out undefined values.
+                search: search || undefined,
+            },
+        }
+    );
+
+    if (!Array.isArray(data?.job_postings)) {
+        throw new Error("Unexpected job openings response.");
     }
 
-    window.dispatchEvent(new Event("session-expired"));
-    return true;
+    const walkins = Array.isArray(data.walkins) ? data.walkins : [];
+
+    return {
+        jobs: data.job_postings,
+        walkins,
+        totalJobs: Number(data.total_job_postings) || data.job_postings.length,
+        totalWalkins: Number(data.total_walkins) || walkins.length,
+        match: {
+            roles: Array.isArray(data.roles) ? data.roles : [],
+            skills: Array.isArray(data.skills) ? data.skills : [],
+            updatedAt: data.generated_at,
+        },
+    };
 };
 
-const getJobApiErrorMessage = (error, fallbackMessage) => {
-    dispatchSessionExpiredIfNeeded(error);
-    return getApiErrorMessage(error, fallbackMessage);
+// Every opening for a search, so the date filter covers more than one page.
+const getAllOpenings = async (clientId, search) => {
+    const jobs = [];
+    const walkins = [];
+    let pageCount = 1;
+    let match;
+
+    for (let page = 1; page <= pageCount; page += 1) {
+        const batch = await getClientOpenings(clientId, page, MAX_PAGE_SIZE, search);
+
+        if (jobs.length < batch.totalJobs) jobs.push(...batch.jobs);
+        if (walkins.length < batch.totalWalkins) walkins.push(...batch.walkins);
+
+        pageCount = Math.ceil(
+            Math.max(batch.totalJobs, batch.totalWalkins) / MAX_PAGE_SIZE
+        );
+        match = batch.match;
+    }
+
+    return { jobs, walkins, match };
 };
 
-const API_URL =
-    "https://timesheet-api-790373899641.asia-south1.run.app/openings";
+// The API has no date option. Openings without a date stay visible.
+const matchesDates = (job, fromDate, toDate) => {
+    const date = (job?.date_posted || job?.walkin_date || "").slice(0, 10);
 
-const PAGE_SIZE = 9;
-const COUNTRY = "india";
+    return (
+        !date ||
+        ((!fromDate || date >= fromDate) && (!toDate || date <= toDate))
+    );
+};
+
+const getPage = (list, page) =>
+    list.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
 const JobOpening = () => {
+    const { client_id } = useParams();
+    const navigate = useNavigate();
+    // Only the newest request may update the page.
+    const latestRequest = useRef(0);
+    // Openings loaded for the date filter, reused when the page or dates change.
+    const loadedSearch = useRef(null);
+
     // API DATA
-    const [jobs, setJobs] = useState([]);
-    const [totalJobs, setTotalJobs] = useState(0);
+    const [results, setResults] = useState(EMPTY_RESULTS);
+    // The client's role and skills the API matched on.
+    const [match, setMatch] = useState(null);
+    const [activeTab, setActiveTab] = useState("jobs");
 
     // PAGINATION
     const [currentPage, setCurrentPage] = useState(1);
@@ -59,6 +131,8 @@ const JobOpening = () => {
     const [fromDate, setFromDate] = useState("");
     const [toDate, setToDate] = useState("");
     const [dateError, setDateError] = useState("");
+    const hasDates = Boolean(fromDate || toDate);
+    const isFiltering = Boolean(searchQuery) || hasDates;
 
     // DECODE API HTML ENTITIES
 
@@ -74,63 +148,65 @@ const JobOpening = () => {
     // FETCH JOB OPENINGS
     const fetchJobs = useCallback(
         async () => {
+            const requestId = ++latestRequest.current;
+            const isLatest = () => requestId === latestRequest.current;
+
             try {
                 setLoading(true);
                 setError("");
                 setApiError(null);
                 setShowErrorFallback(false);
 
-                const params = new URLSearchParams({
-                    page: String(currentPage),
-                    page_size: String(PAGE_SIZE),
-                    country: COUNTRY,
-                });
+                let next;
+                let nextMatch;
 
-                if (searchQuery.trim()) {
-                    params.set("search", searchQuery.trim());
-                }
+                if (hasDates) {
+                    const key = `${client_id}|${searchQuery}`;
 
-                const response = await fetch(
-                    `${API_URL}?${params.toString()}`
-                );
-
-                if (!response.ok) {
-                    let responseData = null;
-
-                    try {
-                        responseData = await response.json();
-                    } catch {
-                        // Keep the HTTP status as the fallback when the response has no JSON body.
+                    if (loadedSearch.current?.key !== key) {
+                        loadedSearch.current = {
+                            key,
+                            request: getAllOpenings(client_id, searchQuery),
+                        };
                     }
 
-                    const requestError = new Error(
-                        responseData?.detail ||
-                        responseData?.message ||
-                        responseData?.error ||
-                        `Unable to fetch job openings. Server returned ${response.status}.`
-                    );
-                    requestError.response = {
-                        status: response.status,
-                        data: responseData,
+                    const all = await loadedSearch.current.request;
+                    const isMatch = (job) => matchesDates(job, fromDate, toDate);
+                    const matchedJobs = all.jobs.filter(isMatch);
+                    const matchedWalkins = all.walkins.filter(isMatch);
+
+                    nextMatch = all.match;
+                    next = {
+                        jobs: getPage(matchedJobs, currentPage),
+                        walkins: getPage(matchedWalkins, currentPage),
+                        totalJobs: matchedJobs.length,
+                        totalWalkins: matchedWalkins.length,
                     };
-                    throw requestError;
+                } else {
+                    loadedSearch.current = null;
+                    ({ match: nextMatch, ...next } = await getClientOpenings(
+                        client_id,
+                        currentPage,
+                        PAGE_SIZE,
+                        searchQuery
+                    ));
+
+                    // Walk-ins may arrive as one full list instead of a page.
+                    if (next.walkins.length > PAGE_SIZE) {
+                        next.walkins = getPage(next.walkins, currentPage);
+                    }
                 }
 
-                const data = await response.json();
+                if (!isLatest()) return;
 
-                const jobPostings = Array.isArray(data?.job_postings)
-                    ? data.job_postings
-                    : [];
-
-                setJobs(jobPostings);
-
-                setTotalJobs(
-                    Number(data?.total_job_postings) ||
-                    Number(data?.total_jobs) ||
-                    jobPostings.length
-                );
+                setResults(next);
+                setMatch(nextMatch);
             } catch (err) {
-                const errorMessage = getJobApiErrorMessage(
+                if (!isLatest()) return;
+
+                loadedSearch.current = null;
+
+                const errorMessage = getApiErrorMessage(
                     err,
                     "Something went wrong while loading job openings."
                 );
@@ -140,12 +216,12 @@ const JobOpening = () => {
                     title: "Unable to Load Job Openings",
                     message: errorMessage,
                 });
-                setJobs([]);
+                setResults(EMPTY_RESULTS);
             } finally {
-                setLoading(false);
+                if (isLatest()) setLoading(false);
             }
         },
-        [currentPage, searchQuery]
+        [client_id, currentPage, searchQuery, fromDate, toDate, hasDates]
     );
     const retryJobFetch = async () => {
         setApiError(null);
@@ -155,68 +231,47 @@ const JobOpening = () => {
 
     // INITIAL / PAGE CHANGE FETCH
     useEffect(() => {
-        const timer = setTimeout(() => {
-            setCurrentPage(1);
-            setSearchQuery(search.trim());
-        }, 500);
-
-        return () => clearTimeout(timer);
-    }, [search]);
-    useEffect(() => {
         fetchJobs();
     }, [fetchJobs]);
  
+    // Runs on Enter or when the box is emptied; typing alone sends no request.
+    const handleSearch = (text) => {
+        setSearchQuery(text);
+        setCurrentPage(1);
+    };
+
     // RESET FILTERS
 
     const handleResetFilters = () => {
         setSearch("");
+        setSearchQuery("");
         setFromDate("");
         setToDate("");
+        setDateError("");
         setCurrentPage(1);
     };
 
-    // SEARCH + DATE FILTER
-    const filteredJobs = useMemo(() => {
-        return jobs.filter((job) => {
-            const postedDate = job?.date_posted
-                ? new Date(job.date_posted)
-                : null;
+    // ACTIVE TAB
+    const isWalkinTab = activeTab === "walkins";
+    const visibleJobs = isWalkinTab ? results.walkins : results.jobs;
+    const totalOpenings = isWalkinTab ? results.totalWalkins : results.totalJobs;
+    const openingLabel = isWalkinTab ? "walk-ins" : "jobs";
 
-            let matchesFromDate = true;
-            let matchesToDate = true;
+    const tabs = [
+        { id: "jobs", label: "Job Postings", count: results.totalJobs },
+        { id: "walkins", label: "Walk-ins", count: results.totalWalkins },
+    ];
 
-            if (
-                fromDate &&
-                postedDate &&
-                !Number.isNaN(postedDate.getTime())
-            ) {
-                const startDate = new Date(`${fromDate}T00:00:00`);
-                matchesFromDate = postedDate >= startDate;
-            }
-
-            if (
-                toDate &&
-                postedDate &&
-                !Number.isNaN(postedDate.getTime())
-            ) {
-                const endDate = new Date(`${toDate}T23:59:59`);
-                matchesToDate = postedDate <= endDate;
-            }
-
-            if (!postedDate) {
-                matchesFromDate = true;
-                matchesToDate = true;
-            }
-
-            return matchesFromDate && matchesToDate;
-        });
-    }, [jobs, fromDate, toDate]);
+    const handleTabChange = (tab) => {
+        setActiveTab(tab);
+        setCurrentPage(1);
+    };
 
     // PAGINATION
 
     const totalPages = Math.max(
         1,
-        Math.ceil(totalJobs / PAGE_SIZE)
+        Math.ceil(totalOpenings / PAGE_SIZE)
     );
 
     const canGoPrevious = currentPage > 1;
@@ -296,6 +351,20 @@ const JobOpening = () => {
         });
     };
 
+    const formatDateTime = (dateValue) => {
+        const date = new Date(dateValue);
+
+        return Number.isNaN(date.getTime())
+            ? "N/A"
+            : date.toLocaleString("en-IN", {
+                day: "2-digit",
+                month: "short",
+                year: "numeric",
+                hour: "numeric",
+                minute: "2-digit",
+            });
+    };
+
     // SAFE VALUE
     const getValue = (value) => {
         if (
@@ -326,9 +395,11 @@ const JobOpening = () => {
         const company = getValue(job?.company);
         const role = getValue(job?.role);
         const experience = getValue(job?.experience);
-        const location = getValue(job?.location);
+        const location = getValue(isWalkinTab ? job?.venue : job?.location);
 
-        const postedDate = formatDate(job?.date_posted);
+        const postedDate = isWalkinTab
+            ? `Walk-in: ${formatDate(job?.walkin_date)}`
+            : formatDate(job?.date_posted);
         const lastDate = formatDate(job?.last_date_to_apply);
 
         const skills = Array.isArray(job?.skills)
@@ -572,7 +643,12 @@ const JobOpening = () => {
                     {/* SEARCH BAR */}
 
                     <MobileHeaderSearch active={Boolean(search)}>
-                        <div
+                        <form
+                            role="search"
+                            onSubmit={(e) => {
+                                e.preventDefault();
+                                handleSearch(search.trim());
+                            }}
                             className="mb-7 flex items-center rounded-2xl max-w-xl border border-transparent bg-[#f3f4f6] px-4 shadow-sm transition-all duration-300 focus-within:bg-white focus-within:ring-2 focus-within:ring-[#4D8B4F]/10"
                         >
                             <Search
@@ -582,14 +658,19 @@ const JobOpening = () => {
 
                             <input
                                 type="text"
+                                enterKeyHint="search"
                                 value={search}
                                 onChange={(e) => {
                                     setSearch(e.target.value);
+
+                                    if (!e.target.value && searchQuery) {
+                                        handleSearch("");
+                                    }
                                 }}
                                 placeholder="Search by company, role, or location..."
                                 className="h-14 w-full bg-transparent px-4 text-[15px] text-slate-800 outline-none placeholder:text-slate-400"
                             />
-                        </div>
+                        </form>
                     </MobileHeaderSearch>
 
                     {/* TITLE + FILTERS*/}
@@ -607,7 +688,13 @@ const JobOpening = () => {
                             </h1>
 
                             <p className="mt-1 text-sm text-slate-500">
-                                Explore current opportunities
+                                Openings matched to this client&apos;s role and skills
+                                {match?.updatedAt && (
+                                    <>
+                                        {" • "}
+                                        Updated {formatDateTime(match.updatedAt)}
+                                    </>
+                                )}
                             </p>
                         </div>
 
@@ -684,23 +771,94 @@ const JobOpening = () => {
                         )}
                     </div>
 
+                    {/* CLIENT MATCH */}
+
+                    {match && (
+                        <dl className="mb-7 flex flex-col gap-3 text-sm leading-6 sm:flex-row sm:gap-0">
+                            <div className="flex gap-3 sm:shrink-0 sm:border-r sm:border-slate-300 sm:pr-6">
+                                <dt className="w-10 shrink-0 text-slate-500 sm:w-auto">
+                                    Role
+                                </dt>
+
+                                <dd className="font-bold text-[#016630]">
+                                    {match.roles.map(decodeHtml).join(", ") || (
+                                        <span className="font-normal text-slate-500">
+                                            Not added
+                                        </span>
+                                    )}
+                                </dd>
+                            </div>
+
+                            <div className="flex gap-3 sm:pl-6">
+                                <dt className="w-10 shrink-0 text-slate-500 sm:w-auto">
+                                    Skills
+                                </dt>
+
+                                <dd className="flex flex-wrap gap-1.5">
+                                    {match.skills.map((skill, index) => (
+                                        <span
+                                            key={`${skill}-${index}`}
+                                            className="rounded-md bg-slate-100 px-2.5 text-xs font-medium leading-6 text-slate-700"
+                                        >
+                                            {decodeHtml(skill)}
+                                        </span>
+                                    ))}
+
+                                    {match.skills.length === 0 && (
+                                        <span className="text-slate-500">
+                                            Not added
+                                        </span>
+                                    )}
+                                </dd>
+                            </div>
+                        </dl>
+                    )}
+
+                    {/* JOB POSTINGS / WALK-INS */}
+
+                    <div className="mb-5 flex gap-6 border-b border-slate-200">
+                        {tabs.map((tab) => {
+                            const selected = tab.id === activeTab;
+
+                            return (
+                                <button
+                                    key={tab.id}
+                                    type="button"
+                                    aria-pressed={selected}
+                                    onClick={() => handleTabChange(tab.id)}
+                                    className={`-mb-px flex cursor-pointer items-center gap-2 border-b-2 px-1 pb-3 text-sm font-semibold transition-colors ${selected ? "border-[#016630] text-[#016630]" : "border-transparent text-slate-500 hover:text-slate-800"}`}
+                                >
+                                    {tab.label}
+
+                                    <span
+                                        className={`rounded-full px-2 py-0.5 text-xs ${selected ? "bg-[#016630] text-white" : "bg-slate-100 text-slate-600"}`}
+                                    >
+                                        {tab.count}
+                                    </span>
+                                </button>
+                            );
+                        })}
+                    </div>
+
                     {/*RESULTS INFO */}
 
                     <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-                        <p className="text-sm text-slate-500">
-                            Showing{" "}
-                            <span className="font-semibold text-slate-700">
-                                {filteredJobs.length}
-                            </span>{" "}
-                            jobs on this page
-                            {" • "}
-                            <span className="font-semibold text-slate-700">
-                                {totalJobs}
-                            </span>{" "}
-                            total openings
-                        </p>
+                        {totalOpenings > 0 && (
+                            <p className="text-sm text-slate-500">
+                                Showing{" "}
+                                <span className="font-semibold text-slate-700">
+                                    {visibleJobs.length}
+                                </span>{" "}
+                                {openingLabel} on this page
+                                {" • "}
+                                <span className="font-semibold text-slate-700">
+                                    {totalOpenings}
+                                </span>{" "}
+                                total openings
+                            </p>
+                        )}
 
-                        {(search || fromDate || toDate) && (
+                        {isFiltering && (
                             <button
                                 type="button"
                                 onClick={handleResetFilters}
@@ -762,11 +920,11 @@ const JobOpening = () => {
 
                     {!loading &&
                         !error &&
-                        filteredJobs.length > 0 && (
+                        visibleJobs.length > 0 && (
                             <div
                                 className="grid grid-cols-1 items-stretch gap-6 md:grid-cols-2 xl:grid-cols-3"
                             >
-                                {filteredJobs.map(
+                                {visibleJobs.map(
                                     (job, index) => (
                                         <JobCard
                                             key={`${job?.apply_link ||
@@ -784,7 +942,7 @@ const JobOpening = () => {
 
                     {!loading &&
                         !error &&
-                        filteredJobs.length === 0 && (
+                        visibleJobs.length === 0 && (
                             <div
                                 className="flex min-h-[360px] flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white px-6 text-center"
                             >
@@ -797,17 +955,28 @@ const JobOpening = () => {
                                 </div>
 
                                 <h3 className="text-xl font-semibold text-slate-800">
-                                    No job openings found
+                                    {isFiltering
+                                        ? `No ${openingLabel} match your filters`
+                                        : `No matching ${openingLabel} right now`}
                                 </h3>
 
                                 <p className="mt-2 max-w-md text-sm text-slate-500">
-                                    Try changing your search or
-                                    date filters.
+                                    {isFiltering
+                                        ? "Try changing your search or date filters."
+                                        : "Nothing matches this client's role and skills yet. Check that both are correct in the client profile."}
                                 </p>
 
-                                {(search ||
-                                    fromDate ||
-                                    toDate) && (
+                                {!isFiltering && (
+                                    <button
+                                        type="button"
+                                        onClick={() => navigate(`/clients/${client_id}`)}
+                                        className="mt-5 inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#005c2d] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#004b25]"
+                                    >
+                                        View Client Profile
+                                    </button>
+                                )}
+
+                                {isFiltering && (
                                         <button
                                             type="button"
                                             onClick={
@@ -828,7 +997,7 @@ const JobOpening = () => {
 
                     {!loading &&
                         !error &&
-                        totalJobs > 0 && (
+                        totalOpenings > 0 && (
                             <div
                                 className="mt-8 flex flex-col gap-4 border-t border-slate-200 pt-6 sm:flex-row sm:items-center sm:justify-between"
                             >

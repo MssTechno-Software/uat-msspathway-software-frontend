@@ -11,9 +11,11 @@ import Credential from "./pages/Credential";
 import Reports from "./pages/Reports";
 import ClientScheduleInterview from "./pages/ClientScheduleInterview";
 import Overview from "./pages/Overview";
+import JobOpening from "./pages/JobOpening";
 import ProtectedRoute from "./container/ProtectedRoutes";
 
 import HRDashboard from "./pages/HRDashboard";
+import BDEDashboard from "./pages/BDEDashboard";
 
 function App() {
   return (
@@ -30,6 +32,8 @@ function App() {
         </ProtectedRoute>
       }
       />
+      {/* Business development executive section */}
+      <Route path="/bde-dashboard/*" element={<ProtectedRoute><BDEDashboard /></ProtectedRoute>} />
       <Route path="/clients" element={<ProtectedRoute><Clients /></ProtectedRoute>} />
 
       {/* NEW STRUCTURE */}
@@ -44,6 +48,7 @@ function App() {
         <Route path="reports" element={<ProtectedRoute><Reports /></ProtectedRoute>} />
         <Route path="schedule-interview" element={<ProtectedRoute><ClientScheduleInterview /></ProtectedRoute>} />
         <Route path="overview" element={<ProtectedRoute><Overview /></ProtectedRoute>} />
+        <Route path="jobopenings" element={<ProtectedRoute><JobOpening /></ProtectedRoute>} />
 
       </Route>
     </Routes>

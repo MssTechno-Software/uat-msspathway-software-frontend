@@ -14,6 +14,8 @@ import { API_BASE_URL } from "../api/axios";
 import { getApiErrorMessage } from "../utils/apiErrorHandler";
 import { getAccessToken } from "../services/authSession";
 
+const ROLE_OPTIONS = ["Employee", "HR", "Business Development Executive", "Admin"];
+
 function AddEmployee({ onClose, onSave, editingEmployee }) {
   const [showPassword, setShowPassword] = useState(false);
   const [isCurrentlyWorking, setIsCurrentlyWorking] = useState(
@@ -36,10 +38,12 @@ function AddEmployee({ onClose, onSave, editingEmployee }) {
     password: "",
     reporting_to: editingEmployee?.reporting_to || "",
     hr: editingEmployee?.HR || "",
-    role: editingEmployee?.role
+    role: ROLE_OPTIONS.find(
+      (r) => r.toLowerCase() === editingEmployee?.role?.toLowerCase().trim()
+    ) || (editingEmployee?.role
       ? editingEmployee.role.charAt(0).toUpperCase() +
       editingEmployee.role.slice(1).toLowerCase()
-      : "Employee",
+      : "Employee"),
     location: editingEmployee?.location || ""
   }));
 
@@ -606,7 +610,7 @@ function AddEmployee({ onClose, onSave, editingEmployee }) {
             {showRoleDropdown && (
               <div className="absolute z-10 mt-2 w-full bg-white border border-gray-200 rounded-xl shadow">
 
-                {["Employee", "Admin"].map((r) => (
+                {ROLE_OPTIONS.map((r) => (
                   <label
                     key={r}
                     className="flex items-center gap-3 px-3 py-3 hover:bg-gray-100 cursor-pointer"

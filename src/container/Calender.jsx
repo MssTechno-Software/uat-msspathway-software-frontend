@@ -482,7 +482,9 @@ function Calender({ selectedDate, onDateSelect }) {
             navigate(
               role === "employee"
                 ? "/employee-dashboard/leave-requests"
-                : "/dashboard/leave-requests"
+                : role === "business development executive"
+                  ? "/bde-dashboard/leave-requests"
+                  : "/dashboard/leave-requests"
             )
           }
           className="w-full mt-4 bg-green-800 text-white text-sm sm:text-base font-medium shadow-sm py-2.5 sm:py-3 rounded-xl hover:bg-green-700 transition-all"

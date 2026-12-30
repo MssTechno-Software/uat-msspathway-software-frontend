@@ -8,7 +8,6 @@ import {
     FiChevronLeft,
     FiChevronRight,
     FiLogOut,
-    FiBriefcase,
     FiCheckSquare,
     FiCalendar,
     FiDollarSign,
@@ -97,7 +96,9 @@ function Sidebar({ children }) {
                     ? "Super Admin Dashboard"
                     : role === "hr"
                         ? "HR Dashboard"
-                        : "Dashboard";
+                        : role === "business development executive"
+                            ? "Business Development Executive Dashboard"
+                            : "Dashboard";
 
     // HR sees this tab right after My Profile; super admin sees it with the other HR tabs.
     const hrDashboardLink = (
@@ -256,7 +257,9 @@ function Sidebar({ children }) {
                                 to={
                                     role === "employee"
                                         ? `/employee-dashboard/my-profile/${employee_id}`
-                                        : `/dashboard/my-profile/${employee_id}`
+                                        : role === "business development executive"
+                                            ? `/bde-dashboard/my-profile/${employee_id}`
+                                            : `/dashboard/my-profile/${employee_id}`
                                 }
                                 className={({ isActive }) =>
                                     `
@@ -280,11 +283,11 @@ function Sidebar({ children }) {
                         {role === "hr" && hrDashboardLink}
 
                         {/* CLIENTS */}
-                        {role !== "hr" && (
+                        {role !== "hr" && role !== "employee" && (
                             <NavLink
                                 to={
-                                    role === "employee"
-                                        ? "/employee-dashboard/clients"
+                                    role === "business development executive"
+                                        ? "/bde-dashboard/clients"
                                         : "/dashboard/clients"
                                 }
                                 className={({ isActive }) =>
@@ -302,32 +305,6 @@ function Sidebar({ children }) {
                                 <FiUsers size={20} />
 
                                 <span className={labelClass}>Clients</span>
-                            </NavLink>
-                        )}
-
-                        {/* JOB OPENINGS */}
-                        {role !== "hr" && (
-                            <NavLink
-                                to={
-                                    role === "employee"
-                                        ? "/employee-dashboard/jobopenings"
-                                        : "/dashboard/jobopenings"
-                                }
-                                className={({ isActive }) =>
-                                    `
-                                    flex items-center gap-3
-                                    px-4 py-3 rounded-xl
-                                    transition-all duration-200
-                                    ${isActive
-                                        ? "bg-green-800"
-                                        : "hover:bg-green-700"
-                                    }
-                                    `
-                                }
-                            >
-                                <FiBriefcase size={20} />
-
-                                <span className={labelClass}>Job Openings</span>
                             </NavLink>
                         )}
 
@@ -361,7 +338,9 @@ function Sidebar({ children }) {
                             to={
                                 role === "employee"
                                     ? "/employee-dashboard/timesheet"
-                                    : "/dashboard/timesheet"
+                                    : role === "business development executive"
+                                        ? "/bde-dashboard/timesheet"
+                                        : "/dashboard/timesheet"
                             }
                             className={({ isActive }) =>
                                 `
@@ -381,12 +360,14 @@ function Sidebar({ children }) {
                         </NavLink>
 
                         {/* PAYSLIPS */}
-                        {(role === "employee" || role === "hr") && (
+                        {(role === "employee" || role === "hr" || role === "business development executive") && (
                             <NavLink
                                 to={
                                     role === "hr"
                                         ? "/hr-dashboard/payslips"
-                                        : "/employee-dashboard/payslips"
+                                        : role === "business development executive"
+                                            ? "/bde-dashboard/payslips"
+                                            : "/employee-dashboard/payslips"
                                 }
                                 className={({ isActive }) =>
                                     `
@@ -407,7 +388,7 @@ function Sidebar({ children }) {
                         )}
 
                         {/* EMPLOYEE */}
-                        {role !== "employee" && (
+                        {role !== "employee" && role !== "business development executive" && (
                             <NavLink
                                 to="/dashboard/employee"
                                 className={({ isActive }) =>

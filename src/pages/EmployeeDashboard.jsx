@@ -1,7 +1,5 @@
 import { Routes, Route, Navigate } from "react-router-dom";
 import Sidebar from "../container/Sidebar";
-import Clients from "./Clients";
-import JobOpening from "./JobOpening";
 import Timesheet from "./Timesheet";
 import EmployeePayslips from "./EmployeePayslips";
 import LeaveRequests from "./LeaveRequest";
@@ -13,10 +11,8 @@ function EmployeeDashboard() {
             <Sidebar />
             <div className="flex-1 p-3">
                 <Routes>
-                    <Route path="/" element={<Navigate to="clients" />} />
-                    <Route path="clients" element={<Clients />} />
+                    <Route path="/" element={<Navigate to="timesheet" />} />
                     <Route path="timesheet" element={<Timesheet />} />
-                    <Route path="jobopenings" element={<JobOpening />} />
                     <Route
                         path="payslips"
                         element={<EmployeePayslips />}

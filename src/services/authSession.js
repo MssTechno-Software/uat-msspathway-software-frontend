@@ -47,8 +47,14 @@ export const getAccessToken = () =>
 export const getRefreshToken = () =>
   getSessionValue(SESSION_KEYS.refreshToken);
 
+// The API may separate words with "_" or "-"; role checks use single spaces.
+export const normalizeRole = (role) =>
+  typeof role === "string"
+    ? role.toLowerCase().replace(/[\s_-]+/g, " ").trim()
+    : "";
+
 export const getUserRole = () =>
-  getSessionValue(SESSION_KEYS.role);
+  normalizeRole(getSessionValue(SESSION_KEYS.role)) || null;
 
 export const getClientId = () =>
   getSessionValue(SESSION_KEYS.clientId);
@@ -93,8 +99,7 @@ export const createAuthSession = ({
 }) => {
   const storage = getStorage("sessionStorage");
 
-  const normalizedRole =
-    typeof role === "string" ? role.toLowerCase().trim() : "";
+  const normalizedRole = normalizeRole(role);
 
   if (!storage) {
     throw new Error("Browser session storage is unavailable.");

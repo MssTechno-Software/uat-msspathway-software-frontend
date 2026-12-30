@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { FiEdit, FiTrash2, FiSearch, FiLoader, FiX } from "react-icons/fi";
-import { useNavigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
 import axios from "axios";
 import AddClient from "./AddClient";
 import { API_BASE_URL } from "../api/axios";
@@ -324,6 +324,11 @@ function Clients() {
     const indexOfFirstRow = indexOfLastRow - rowsPerPage;
     const currentClients = filteredClients.slice(indexOfFirstRow, indexOfLastRow);
 
+    // Block employee users
+    if (role === "employee") {
+        return <Navigate to="/employee-dashboard" replace />;
+    }
+
     return (
         <div className="p-3 sm:p-4 md:p-6">
             {/*loader*/}
@@ -397,7 +402,7 @@ function Clients() {
                         Manage and monitor your enterprise client base across all regions.
                     </p>
                 </div>
-                {role !== "employee" && (
+                {role !== "business development executive" && (
                     <button
                         onClick={() => setShowModal(true)}
                         className="w-full sm:w-auto flex items-center justify-center gap-2 bg-green-800 text-white px-5 py-2 rounded-lg shadow hover:bg-green-700 cursor-pointer"

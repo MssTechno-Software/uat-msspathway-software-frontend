@@ -1,6 +1,7 @@
 import {
   useParams,
   useNavigate,
+  Navigate,
   Outlet,
   useLocation,
 } from "react-router-dom";
@@ -15,6 +16,7 @@ import {
   FiChevronLeft,
   FiChevronRight,
   FiCalendar,
+  FiBriefcase,
 } from "react-icons/fi";
 
 import { useState, useEffect } from "react";
@@ -57,11 +59,16 @@ function ClientLayout() {
 
   const handleBack = () => {
     navigate(
-      role === "employee"
-        ? "/employee-dashboard/clients"
+      role === "business development executive"
+        ? "/bde-dashboard/clients"
         : "/dashboard/clients"
     );
   };
+
+  // Block employee users
+  if (role === "employee") {
+    return <Navigate to="/employee-dashboard" replace />;
+  }
 
   return (
     <div className="flex h-screen overflow-hidden">
@@ -179,7 +186,8 @@ function ClientLayout() {
                   !location.pathname.includes("credentials") &&
                   !location.pathname.includes("reports") &&
                   !location.pathname.includes("schedule-interview") &&
-                  !location.pathname.includes("overview")
+                  !location.pathname.includes("overview") &&
+                  !location.pathname.includes("jobopenings")
                   ? "border-l-4 border-green-800 bg-white/10"
                   : "hover:bg-white/10"
                 }
@@ -282,6 +290,25 @@ function ClientLayout() {
             >
               <FiGrid size={20} />
               <span className={labelClass}>Overview</span>
+            </div>
+
+            {/* JOB OPENINGS */}
+            <div
+              onClick={() =>
+                navigate(`/clients/${client_id}/jobopenings`, {
+                  state: { clientName },
+                })
+              }
+              className={`
+                flex items-center gap-3 px-6 py-3 cursor-pointer
+                ${isActive("jobopenings")
+                  ? "border-l-4 border-green-800 bg-white/10"
+                  : "hover:bg-white/10"
+                }
+              `}
+            >
+              <FiBriefcase size={20} />
+              <span className={labelClass}>Job Openings</span>
             </div>
           </div>
         </div>
